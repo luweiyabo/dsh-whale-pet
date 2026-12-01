@@ -62,26 +62,27 @@ See the [complete gallery of all 95 actions](https://github.com/luweiyabo/dsh-wh
 | Node.js | `^22.19.0 \|\| >=24.0.0` (the plugin's `engines.node` is only an npm install hint); **DSH 0.2.2 itself requires Node >=24.9.0** — its own `engines.node` is authoritative |
 | pnpm | Available on the command line; `dsh plugin` delegates package management to pnpm |
 
-The plugin loads as DSH's Web client; the Web and desktop apps share the same client. The commands below use the `web` profile. Compatibility is judged only by `engines.dsh` and the `@deepseek-ai/dsh*` peer ranges; the package no longer declares `dsh.compatibility` (DSH does not read it). The former `dsh.compatibility.externalCredentials` value was `optional`: **the plugin never requires external credentials** — it works without API keys, and balance / plan-quota lookup is an optional feature (keys stay in the Host).
-
-### Platform verification status
-
-| Platform / capability | Status |
-|---|---|
-| Windows (Web + Desktop) | **Verified on real hardware**: animations, click/drag, balance and plan quota, turn notifications, system notifications |
-| macOS / Linux (system notifications and desktop behavior) | **Not yet verified on real hardware**: implemented against the Web standard; falls back to in-page bubbles / chime when system notifications are unavailable. Real-device reports welcome |
-| Safari / iOS (WebKit static-frame fallback) | **Not yet verified on real hardware**: only UA detection, asset completeness, and the `image/webp` route were tested; WebKit shows static frames only, no per-frame animation |
-
 ### Install from npm
+
+The plugin loads as DSH's Web client; Web and desktop share the same UI. The commands below use the `web` profile:
 
 ```sh
 dsh plugin --profile web add @luweiyabo/dsh-whale-pet
+```
+
+Restart the Web profile after installation:
+
+```sh
 dsh web
 ```
 
 The pet appears in the lower-right corner by default.
 
-> The install command does not pin a version: what you get depends on `latest` on [npm](https://www.npmjs.com/package/@luweiyabo/dsh-whale-pet). Pin a version with `@luweiyabo/dsh-whale-pet@0.2.x` if needed.
+> The install command does not pin a version: what you get depends on `latest` on [npm](https://www.npmjs.com/package/@luweiyabo/dsh-whale-pet). To pin a version:
+>
+> ```sh
+> dsh plugin --profile web add @luweiyabo/dsh-whale-pet@x.y.z
+> ```
 
 Alternatively, install directly from GitHub:
 
@@ -93,15 +94,13 @@ Keep only one installation source in a Web profile. Before switching between the
 
 ### Install from desktop
 
-DSH Desktop keeps its own `desktop` profile, independent of the Web profile, and can install the plugin directly (only one installation source may exist in a profile):
+DSH Desktop keeps its own `desktop` profile, independent of the Web profile, and can install the plugin directly:
 
 1. Open DSH Desktop and go to the **Plugins** page in the left sidebar.
 2. Click **Add plugin** and enter `@luweiyabo/dsh-whale-pet` under "Package name or address" (a GitHub repository address or local directory path also works).
 3. Enable it when prompted after installation; if DSH asks for a restart, fully quit and reopen DSH Desktop — the pet appears in the lower-right corner.
 
 The same Plugins page also updates, disables, and uninstalls installed plugins; restart when prompted after an update.
-
-> If the `dsh` CLI is installed, you can instead fully quit Desktop and run `dsh plugin --profile desktop add @luweiyabo/dsh-whale-pet` (the desktop profile must have been initialized once by launching the app).
 
 ### Install from a local checkout
 
@@ -125,7 +124,7 @@ Restart `dsh web` after uninstalling. User-uploaded actions remain in `$DSH_HOME
 
 ## Development
 
-Client source lives in `src/client/`: `animations.js` owns the animation catalog, `activity.js` owns events, rules and arbitration, `notify.js` decides notification channels (bubble / system notification / chime), `balance-alert.js` owns money and balance/quota alert state, `schedule.js` owns calendar and usage formatting, `host-api.js` adapts to different hosts, and `index.js` owns the UI and player. The host side lives in `lib/index.js` (settings schema, asset routes, balance/quota queries) and `lib/balance-*.js` (source classification and wallet/quota parsing). Run `npm run build` after editing source and commit the generated `lib/client.js` alongside it. `npm run check` verifies that the bundle matches the source. React is still supplied by DSH. The client bundle tries `require('@deepseek-ai/dsh-client-ui-primitives')` at runtime and falls back to built-in SVGs when the host does not provide it, so `dsh.client` does not declare `external` (in DSH 0.2.2, `external` means non-baseline module requests and requires a supplier).
+Client source lives in `src/client/`; the host side lives in `lib/index.js` and `lib/balance-*.js`. Run `npm run build` after editing source and commit the generated `lib/client.js`; `npm run check` verifies that the bundle matches the source. React is supplied by DSH.
 
 ```sh
 git clone https://github.com/luweiyabo/dsh-whale-pet.git
@@ -136,13 +135,14 @@ dsh plugin --profile web add .
 dsh web
 ```
 
-Run tests and inspect the npm package contents:
+Run the single pre-submit gate (CI and `prepublishOnly` use the same script):
 
 ```sh
-npm run check
-npm run format:check
-npm test
-npm pack --dry-run
+npm run verify   # check (bundle freshness) + format + lint + test + pack contents
+npm run lint     # ESLint: no-undef / react-hooks
+
+# Optional browser smoke against a real DSH Web (run npx playwright install chromium once)
+DSH_WEB_URL=http://127.0.0.1:62704 npm run test:e2e
 ```
 
 The project uses DSH's split host/client plugin architecture:
@@ -151,7 +151,8 @@ The project uses DSH's split host/client plugin architecture:
 - [`lib/balance-source.js`](https://github.com/luweiyabo/dsh-whale-pet/blob/main/lib/balance-source.js): balance-source classification and error diagnostics (host-side pure functions)
 - [`lib/balance-quota.js`](https://github.com/luweiyabo/dsh-whale-pet/blob/main/lib/balance-quota.js): plan-quota queries for Codex / OpenCode Go / GLM Coding
 - [`lib/balance-providers.js`](https://github.com/luweiyabo/dsh-whale-pet/blob/main/lib/balance-providers.js), [`lib/deepseek-balance.js`](https://github.com/luweiyabo/dsh-whale-pet/blob/main/lib/deepseek-balance.js): wallet balance endpoints and response parsing
-- [`lib/client.js`](https://github.com/luweiyabo/dsh-whale-pet/blob/main/lib/client.js): browser-side playback, interaction, intent arbitration, and settings UI
+- [`src/client/`](https://github.com/luweiyabo/dsh-whale-pet/tree/main/src/client): browser-side source
+- [`lib/client.js`](https://github.com/luweiyabo/dsh-whale-pet/blob/main/lib/client.js): generated browser bundle (do not edit by hand)
 - [`cordis.patch.yml`](https://github.com/luweiyabo/dsh-whale-pet/blob/main/cordis.patch.yml): DSH bundle registration
 - [`assets/plugin-logo.png`](https://github.com/luweiyabo/dsh-whale-pet/blob/main/assets/plugin-logo.png): plugin logo
 - [`assets/thumb/`](https://github.com/luweiyabo/dsh-whale-pet/tree/main/assets/thumb): built-in transparent animations
@@ -165,39 +166,21 @@ Contributions are welcome through [issues](https://github.com/luweiyabo/dsh-whal
 
 ## Usage
 
-### Basic interaction
-
 | Action | Result |
 |---|---|
-| Hover | The pet faces the pointer side and restores its previous direction on leave; disabled while dragging or coasting |
-| Hover (effects) | The pet leans subtly toward a nearby cursor; can be disabled in settings |
-| Single-click the pet | Plays a head, body, or tail reaction and toggles selection; when interactive effects are enabled, each click also triggers a Q-style squash-and-bounce effect; while selected, click the page to choose a destination |
-| Double-click the pet | Plays the “Blue Whale Appears” special animation and clears selection |
-| Drag and bounce | Moves and places the pet; squash-and-stretch follows drag speed, and a quick throw starts the “Turn Into a Ball” animation at its ball-shaped frame and continues with momentum; the character bounds bounce off screen edges, collisions add a Q-style squash when interactive effects are enabled; momentum is disabled when Reduce Motion is enabled |
-| Drag fully off-screen | Enters edge-hidden mode; move the pointer to that screen edge to reveal the recall handle |
-| Right-click | Opens shortcuts for Home, Refresh balance, Settings, and Hide; a “Back to finished session” entry appears for about 2 minutes after the latest done/needs-input bubble was shown in this page |
+| Click | Plays a head, body, or tail reaction; once selected, click the page to send the pet there |
+| Double-click | Plays “Blue Whale Appears” |
+| Drag | Moves the pet; a quick throw turns it into a ball and coasts, bouncing off screen edges |
+| Right-click | Home, refresh balance, open settings, or hide |
+| Hover | The pet leans slightly toward the cursor (can be disabled in settings) |
 
-### Settings
-
-Open **Plugins → Whale Pet → this row's Configure** (the 0.2.x entry point; 0.1.x uses Settings → Plugins; or right-click the pet and pick "Settings", which switches to the Plugins panel and opens this row's Configure page) to configure:
-
-- Visibility, text bubbles, balance display, balance alerts, and turn notifications (balance alerts and turn notifications each have one switch; thresholds, refresh interval, API-key permission, turn-end refresh, and weekly/monthly quota thresholds are config-file only)
-- Interactive effects (cursor tilt-follow, click bounce, drag squash)
-- Pet size, default corner, and session-awareness scope
-- Quiet, balanced, or lively autonomous activity
-- Calendar awareness (always enabled; no switch in the settings page): festival and seasonal animations are preferred only in their window; if the configured pool has no in-season animation, the full pool is used instead of an empty one
-- Animations for working, coding, reading, researching, thinking, waiting, listening, and error states
-- Autonomous, movement, and click-reaction pools
-- Custom action upload, preview, and deletion
-- Custom event-triggered rules
-
-Changes made in the settings page are saved and applied automatically; balance parameters in the config file take effect after restarting DSH.
+Open **Plugins → Whale Pet → Configure**, or right-click the pet → Settings. Adjust visibility and alerts, effects, size and position, activity, intent actions, action pools, custom actions, and rules; changes apply immediately. See [Configuration and data](#configuration-and-data) for details.
 
 ## Features
 
 ### Agent-aware animations
 
-The pet reads Harness session activity and selects suitable actions through nine configurable intent arbiters:
+The pet reads Harness session activity and picks actions through nine configurable intents:
 
 | Harness activity | Default behavior |
 |---|---|
@@ -209,69 +192,43 @@ The pet reads Harness session activity and selects suitable actions through nine
 | Tool or agent error | Startled reaction |
 | No activity | Idle, turn, random action, or roam |
 
-Debounce and linger intervals prevent rapid animation switching. User interaction, errors, and other high-priority events can interrupt the current animation.
+Debounce and linger avoid rapid switching; errors and user interaction can interrupt the current animation.
 
 ### Autonomous behavior and roaming
 
-- Continuous autonomous animation chain while no session event is active
-- Default probabilities: idle 30%, turn 10%, action 40%, movement 20%
-- Direction-aware movement with available-space checks
-- Relative position persistence across window resizing
-- Double-buffered video crossfades
-- Interactive effects layer: cursor tilt-follow (rAF spring), click bounce, drag squash-and-stretch, and bouncy squash during coasting/bounces, globally toggleable
-- Support for `prefers-reduced-motion`
-- Calendar awareness (always on): festival animations appear only around their dates (Gregorian and Chinese lunar; leap months are handled correctly and the result is timezone-independent); seasonal animations only in their season. If the pool has no suitable animation, the full pool is used instead of an empty one
-- A static transparent first-frame poster covers cold starts until the first video is ready
-- Background tabs pause video playback; when balance alerts are on, balance/quota polling is throttled to a 5-minute floor, otherwise background polling stops; only one pet per browser (other tabs step aside; when `localStorage` is unavailable, every tab shows a pet and no single-instance coordination happens)
-- The dragged position is remembered across reloads, restarts, and hide/show cycles (right-click Home clears it)
+- Continuous autonomous playback when no session event is active; defaults: idle 30%, turn 10%, action 40%, movement 20%
+- Movement follows facing and checks available space; position is stored as window ratios and survives resizing
+- Double-buffered video crossfades reduce blank frames
+- Effects layer: cursor tilt, click bounce, drag squash, and coast/bounce deformation; globally toggleable and honors `prefers-reduced-motion`
+- Calendar awareness is always on: festival/seasonal animations appear only in season, with a fallback to the full pool
+- Background tabs pause video and only one pet runs per browser; the dragged position persists and Home clears it
 
 ### Custom trigger rules
 
-- Built-in templates for tool calls, failures, agent errors, turn completion, and approval requests
-- Multiple conditions per rule
-- Configurable priority, cooldown, and hold duration
-- Test-trigger action and last-triggered status
-- Shared priority arbitration with built-in intents
-- Local `time` (`HH:MM`) and `dayOfWeek` (`0` = Sunday) conditions plus greater-than / less-than operators for work-hours and weekend rules
+Drive any built-in or custom animation from event conditions: tool name, tool failure, agent error, turn end, and approval templates; multiple conditions; configurable priority, cooldown, and hold duration; test trigger and last-fired status. Rules share the built-in intent arbitration and support local time and weekday conditions.
 
 ### Account balance and low-balance alerts
 
-Turn on **Show balance** to display the balance and **Balance alert** to be notified when the wallet or plan quota runs low. Sources are chosen in this order; API-key wallets are queried by default:
+Turn on **Show balance** to see the balance, and **Balance alert** to be notified when the wallet or plan quota runs low.
 
-- **DeepSeek account** (signed in): uses the DSH account service `remote.account.getBalance`; no API key. The amount is recharge + bonus.
-- **Plans / subscriptions** (Kimi Coding, GLM Coding, Qwen / Xiaomi Token Plan, ChatGPT Codex, GitHub Copilot, etc.): reports "plan/subscription billing — no wallet balance" and never queries a wallet; see the plan-quota row below for quota queries.
-- **Plan quota**: Codex reads local logs (5h/week; reads local logs only, offline); OpenCode Go queries its official endpoint (5h/week/month); GLM Coding CN and z.ai intl query their official endpoints (5h/week). When available, the bubble shows "5h 62% · week 31%" and the detail card shows bars plus reset countdowns. No fake numbers when an endpoint is unavailable. Only official provider baseURLs are used for quota; a custom baseURL is treated as unsupported and no key is sent. Quota reads that access the network use the API key by default (Codex needs none); a weekly/monthly window alerts once when 5% or less remains, and the 5h window never alerts. Missing windows are not fabricated.
-- **API-key wallets** (DeepSeek / Moonshot): queried by default. The key stays in the Host and is sent only to the provider's official balance endpoint. Unknown routes are not guessed, and a custom baseURL is treated as unsupported with no key sent. DSH 0.2.2 only auto-detects DeepSeek accounts and the Moonshot (CN / international) built-in routes; **StepFun and other wallets are not built-in reachable options** — they can only match when you hand-write a custom route in the profile (see the unsupported note in `ROADMAP.md`).
+- **DeepSeek account** (signed in): uses the DSH account service; no API key.
+- **Plans/subscriptions** (Kimi Coding, GLM Coding, Codex, Copilot, etc.): shows "plan/subscription billing"; quota is handled below.
+- **Plan quota**: Codex reads local logs (5h/week); OpenCode Go and GLM Coding query official endpoints (5h/week/month and 5h/week). Bubbles show window percentages; details show bars and reset countdowns; no numbers are fabricated. Only official baseURLs are used; custom ones are unsupported.
+- **API-key wallets** (DeepSeek / Moonshot): the key stays in the Host and is sent only to official balance endpoints; unknown routes are not guessed.
 
-Low-balance alerts:
-
-- Default thresholds CNY 5 / USD 1; one alert per crossing, reset after topping up.
-- Weekly/monthly plan quota alerts by default when 5% or less remains; resets after recovery. The 5h window is not alerted.
-- Channel: **system notification first** — crossing the threshold sends a system notification even while the page is focused (a bubble alone is easy to miss), and the in-page bubble is kept too; when system notifications are unavailable, an unfocused page gets the chime plus a title dot and a focused page gets the bubble. If a focused system notification fails to send, the page falls back to the bubble.
-- Default 60 s refresh interval; right-click "Refresh balance" queries the balance and plan quota immediately (3 s Host floor); the current session refreshes once when a turn ends.
-- Opening a session detects its model automatically and fetches the balance without waiting for a model request; the bubble shows "Detecting the session model…" while resolving.
-- Hover the balance bubble to expand the detail and move away to collapse it: source, currencies, and last update; changed amounts roll with reduced-motion support. Refresh and settings remain in the right-click menu.
-- Proxy: DSH reads `HTTPS_PROXY` / `HTTP_PROXY` / `ALL_PROXY` at launch; the plugin uses plain `fetch` and never installs its own proxy. OS proxy settings are not read; SOCKS is unsupported; a TLS-intercepting proxy needs `NODE_EXTRA_CA_CERTS` before launch.
-- Low-balance alerts are on by default; among balance settings, only the balance-alert switch is exposed in the settings page, while the other parameters are editable in the profile `cordis.patch.yml` under `whale-pet.config.balance`: `thresholds.CNY/USD` (default 5 / 1), `refreshMs` (default 60000), `allowApiKey` (default true), `turnRefresh` (default true), `timeoutMs` (default 12000), `quotaAlert.weeklyPct/monthlyPct` (default 5) (restart to apply).
+Default thresholds are CNY 5 / USD 1; each crossing alerts once and resets after a top-up. Weekly/monthly quota alerts once at ≤5%; the 5h window never alerts. Alerts prefer system notifications and also keep the in-page bubble; when unavailable they fall back to a chime and title dot. Balance refreshes every 60 s by default, can be refreshed from the context menu, and refreshes after each turn. Proxy settings come from `HTTPS_PROXY` / `HTTP_PROXY` / `ALL_PROXY` at DSH launch; SOCKS is unsupported.
 
 ### Turn notifications
 
-Get notified when a turn finishes, fails, or waits for your approval/answer. There are exactly three channels: an in-page bubble, a system notification while the page is not visible/focused, and a chime plus a title dot when system notifications are unavailable.
-
-- Page focused: a bubble above the pet with a reaction animation; in-page notifications are bubbles only (the old notification card and queue have been removed); other sessions include their name, and clicking the bubble switches back
-- Page unfocused/minimized: system notification (Windows verified on real hardware; macOS/Linux **not yet verified on real hardware**; grant browser permission once on the Web, none needed in Desktop)
-- No system notification available: a short chime plus a `●` title marker (also when permission was denied, the context is insecure, or `Notification` is missing); no card is back-filled when you return
-- One “Turn notifications” checkbox under Display & behavior: it covers completion, failure, and needs-input; system notifications versus the chime is decided by the environment
-- Subagent sessions never notify: a subagent is a separate child session, so its completion/failure only drives pet animations — no bubble, system notification, or chime
-- Background sessions are watched regardless of the activity scope, so switching away does not lose the completion
+Notify when a turn finishes, fails, or waits for approval/answer: a bubble and reaction when the page is focused; a system notification when unfocused or minimized; a chime and title dot when notifications are unavailable. Background sessions also notify; subagent sessions do not. The settings page exposes a single "Turn notifications" switch.
 
 ## Action configuration
 
-See the [complete gallery of all 95 actions](https://github.com/luweiyabo/dsh-whale-pet/blob/main/README.md#动作展示) for all built-in actions. The action selector follows the Harness language and shows names in the current UI language, with search by category, English ID, or name (current UI language, Chinese, and English are searched); both built-in and user-uploaded actions can join autonomous pools, bind to event intents, or be used in trigger rules.
+See the [complete gallery of all 95 actions](https://github.com/luweiyabo/dsh-whale-pet/blob/main/README.md#动作展示). The selector follows the Harness language and supports search by category, English ID, or name; built-in and custom actions can join action pools, bind to intents, or feed rules.
 
 ## Custom actions
 
-Upload a `.webm` or `.mp4` file in the settings card, or copy it to:
+Upload a `.webm` / `.mp4` in the settings card, or copy it to:
 
 ```text
 $DSH_HOME/whale-pet/actions/
@@ -284,20 +241,17 @@ Recommended format:
 | Canvas | 640×360 |
 | Background | Transparent |
 | Foot line | y=330 |
-| Format | WebM or MP4 |
 | Upload limit | 64 MiB per file |
 | Total custom storage | 512 MiB |
 | Action ID | Filename; Unicode is supported and existing files are not overwritten |
 
-Uploaded actions appear under the “Custom” category and can be added to autonomous pools, assigned to intents, or selected by trigger rules.
-
-Before uploading, the video metadata is read and possible problems are flagged: MP4 has no alpha channel (black background), non-16:9 framing (misaligned footprint and hit box), longer than 15 s, or unreadable metadata. These are advisory only and never block the upload.
+Uploaded actions appear under "Custom" and can join pools, bind to intents, or feed rules. Before upload, alpha, framing, duration, and metadata are checked; issues are advisory and never block.
 
 ## Configuration and data
 
-Settings (0.2.x) are stored in the **profile's `cordis.patch.yml`** under the `whale-pet` entry config, not in `$DSH_HOME/settings.yaml`; settings found in a legacy `settings.yaml` are imported once at startup. Custom animations are stored in `$DSH_HOME/whale-pet/actions/`. The plugin does not upload animations, settings, or API keys to the project maintainer.
+Settings live under the **profile's `cordis.patch.yml`** in the `whale-pet` entry config; a legacy `settings.yaml` is imported once at startup. Custom animations live in `$DSH_HOME/whale-pet/actions/`; drag position is stored as `posX`/`posY`. Balance thresholds, refresh interval, API-key permission, and similar options can be edited under `whale-pet.config.balance` (restart to apply). The plugin never uploads animations, settings, or API keys.
 
-The settings page title, description, row summary, and all field copy follow the Harness UI language and update immediately when the language changes.
+Common environment variables:
 
 | Environment variable | Purpose |
 |---|---|
@@ -310,7 +264,7 @@ The settings page title, description, row summary, and all field copy follow the
 | `ZAI_CODING_CN_API_KEY` | One credential source for GLM Coding CN (Zhipu) quota queries |
 | `OPENCODE_API_KEY` | One credential source for OpenCode Go quota queries |
 
-Credentials are read from DSH's credential service first and then from the environment variable of the same name; wallets and plan quotas also prefer the provider's configured `apiKeyEnv` reference.
+Credentials come from DSH's credential service first, then the environment variable of the same name.
 
 ## Troubleshooting
 

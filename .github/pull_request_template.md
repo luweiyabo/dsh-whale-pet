@@ -8,15 +8,13 @@
 
 ## 验证
 
-- [ ] `npm run check`
-- [ ] `npm test`
-- [ ] `npm pack --dry-run`
+- [ ] `npm run verify`
 - [ ] 已在 DSH Web profile 中手动验证（如适用）
 
 ## 发布检查
 
 - [ ] 未提交 API Key、Token、私有配置或本地环境文件
-- [ ] 新增或变更行为包含测试
+- [ ] 新增或变更行为包含测试；跨模块改动已按 `ARCHITECTURE.md` 的边界放置
 - [ ] 中英文文档已同步（如适用）
 - [ ] 新增媒体资源已说明来源和授权（如适用）
 

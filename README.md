@@ -239,17 +239,9 @@ dsh-whale-pet 是一个面向 [DeepSeek Harness](https://github.com/deepseek-ai/
 | Node.js | `^22.19.0 \|\| >=24.0.0`（插件 `engines.node`，只是 npm 安装提示）；**DSH 0.2.2 自身要求 Node >=24.9.0**，实际以 DSH 的 `engines.node` 为准 |
 | pnpm | 可在命令行中使用；`dsh plugin` 会把插件管理命令转发给 pnpm |
 
-插件按 DSH 的 Web 客户端加载，Web 与桌面端共用同一套界面；下面的命令以 `web` profile 为例。兼容性判定只看 `engines.dsh` 与 `@deepseek-ai/dsh*` 的 peer 范围；包内不再声明 `dsh.compatibility`（DSH 不读该字段）。原 `dsh.compatibility.externalCredentials` 为 `optional`：**插件不强制配置外部凭据**，不填 API key 也能正常使用，余额 / 套餐额度查询属于可选功能（key 只在宿主使用）。
-
-### 平台验证状态
-
-| 平台 / 能力 | 状态 |
-|---|---|
-| Windows（Web + Desktop） | **已实测**：动画、点击/拖拽、余额与套餐额度、回合提示、系统通知 |
-| macOS / Linux（系统通知与桌面端表现） | **未真机验证**：按 Web 标准实现；系统通知不可用时降级为页内气泡 / 提示音，欢迎实测后反馈 |
-| Safari / iOS（WebKit 静态帧兜底） | **未真机验证**：只验证了 UA 判定、静态帧素材齐全与路由返回 `image/webp`；WebKit 下仅显示静态帧，无逐帧动画 |
-
 ### 从 npm 安装
+
+插件按 DSH 的 Web 客户端加载，Web 与桌面端共用同一套界面；下面的命令以 `web` profile 为例：
 
 ```sh
 dsh plugin --profile web add @luweiyabo/dsh-whale-pet
@@ -263,7 +255,12 @@ dsh web
 
 宠物默认显示在页面右下角。
 
-> 安装命令不指定版本，实际装到的版本以 [npm](https://www.npmjs.com/package/@luweiyabo/dsh-whale-pet) 上的 `latest` 为准（本仓库与公开仓可能领先于已发布版本）；需要锁定版本时写成 `@luweiyabo/dsh-whale-pet@0.2.x`。
+> 若安装命令不指定版本，实际装到的版本以 [npm](https://www.npmjs.com/package/@luweiyabo/dsh-whale-pet) 上的 `latest` 为准；需要锁定版本时写成：
+>
+> ```sh
+> dsh plugin --profile web add @luweiyabo/dsh-whale-pet@x.y.z
+> ```
+>
 
 > 或者直接从 GitHub 安装：
 >
@@ -275,15 +272,13 @@ dsh web
 
 ### 从 desktop 安装
 
-DSH Desktop 使用独立的 `desktop` profile，和 Web profile 互不影响，可以直接把插件装进桌面端（同一个 profile 内同样只能保留一种安装来源）：
+DSH Desktop 使用独立的 `desktop` profile，和 Web profile 互不影响，可以直接把插件装进桌面端：
 
 1. 打开 DSH Desktop，进入左侧 **插件** 页（插件管理器）。
 2. 点 **添加插件**，在「包名或地址」里填入 `@luweiyabo/dsh-whale-pet`（也可以填 GitHub 仓库地址或本地目录路径）。
 3. 等待安装完成后按提示启用；如果提示需要重启，完全退出 DSH Desktop 再重新打开，宠物会出现在窗口右下角。
 
 桌面端「插件」页里也可以对已安装的插件执行更新、停用和卸载；更新后同样按提示重启。
-
-> 如果本机安装了 `dsh` 命令行，也可以先完全退出 Desktop，再执行 `dsh plugin --profile desktop add @luweiyabo/dsh-whale-pet`（desktop profile 需要先打开过一次桌面端才会初始化）。
 
 ### 从本地源码安装
 
@@ -309,8 +304,6 @@ dsh plugin --profile web remove @luweiyabo/dsh-whale-pet
 
 ## 开发
 
-客户端源码位于 `src/client/`：`animations.js` 管理动画目录，`activity.js` 管理事件、规则与仲裁，`notify.js` 判定通知通道（气泡/系统通知/提示音），`balance-alert.js` 负责金额与余额/额度提醒状态，`schedule.js` 负责日历与用量格式化，`host-api.js` 适配不同宿主的 API，`index.js` 保留界面与播放器。宿主侧在 `lib/index.js`（设置 schema、资源路由、余额与套餐额度查询）和 `lib/balance-*.js`（来源分类、钱包与额度解析）中。修改源码后运行 `npm run build`，同时提交生成的 `lib/client.js`；`npm run check` 会校验产物与源码一致。React 仍由 DSH 宿主提供。客户端 bundle 运行时会尝试 `require('@deepseek-ai/dsh-client-ui-primitives')`，宿主未提供该模块时用内置 SVG 兜底，因此 `dsh.client` 不声明 `external`（0.2.2 的 `external` 表示“非 baseline 模块请求”，声明后就要求有 supplier）。
-
 ```sh
 git clone https://github.com/luweiyabo/dsh-whale-pet.git
 cd dsh-whale-pet
@@ -320,13 +313,14 @@ dsh plugin --profile web add .
 dsh web
 ```
 
-运行测试与发布内容预检：
+提交前跑一个入口即可（CI 与 `prepublishOnly` 使用同一脚本）：
 
 ```sh
-npm run check
-npm run format:check
-npm test
-npm pack --dry-run
+npm run verify   # check（生成物一致性）+ format + lint + test + npm 包内容
+npm run lint     # ESLint：no-undef / react-hooks
+
+# 可选：真实 DSH Web 的浏览器冒烟（先 npx playwright install chromium）
+DSH_WEB_URL=http://127.0.0.1:62704 npm run test:e2e
 ```
 
 项目采用 DSH 双半侧插件结构：
@@ -335,7 +329,8 @@ npm pack --dry-run
 - [`lib/balance-source.js`](https://github.com/luweiyabo/dsh-whale-pet/blob/main/lib/balance-source.js)：余额来源分类与错误诊断（宿主侧纯函数）
 - [`lib/balance-quota.js`](https://github.com/luweiyabo/dsh-whale-pet/blob/main/lib/balance-quota.js)：Codex / OpenCode Go / GLM Coding 套餐额度查询
 - [`lib/balance-providers.js`](https://github.com/luweiyabo/dsh-whale-pet/blob/main/lib/balance-providers.js)、[`lib/deepseek-balance.js`](https://github.com/luweiyabo/dsh-whale-pet/blob/main/lib/deepseek-balance.js)：钱包余额端点与响应解析
-- [`lib/client.js`](https://github.com/luweiyabo/dsh-whale-pet/blob/main/lib/client.js)：浏览器侧播放、交互、意图仲裁和设置界面
+- [`src/client/`](https://github.com/luweiyabo/dsh-whale-pet/tree/main/src/client)：浏览器侧源码
+- [`lib/client.js`](https://github.com/luweiyabo/dsh-whale-pet/blob/main/lib/client.js)：由 `src/client/` 生成的浏览器 bundle（不要手改）
 - [`cordis.patch.yml`](https://github.com/luweiyabo/dsh-whale-pet/blob/main/cordis.patch.yml)：DSH bundle 挂载声明
 - [`assets/plugin-logo.png`](https://github.com/luweiyabo/dsh-whale-pet/blob/main/assets/plugin-logo.png)：插件 Logo（仓库素材，README 通过 raw 链接引用；不随 npm 包分发）
 - [`assets/thumb/`](https://github.com/luweiyabo/dsh-whale-pet/tree/main/assets/thumb)：内置透明动画
@@ -349,117 +344,69 @@ npm pack --dry-run
 
 ## 如何使用
 
-### 基础交互
-
 | 操作 | 效果 |
 |---|---|
-| 悬停 | 宠物朝向光标所在一侧，移开后恢复原朝向；拖拽或惯性滑行期间不生效 |
-| 悬停（动效） | 光标靠近时宠物轻微倾向光标，可在设置中关闭 |
-| 单击宠物 | 根据头部、身体或尾部区域播放不同回应，并切换选中状态；开启交互动效时会同时触发一次 Q 弹压缩回弹；选中后点击页面可让宠物前往目标位置 |
-| 双击宠物 | 播放“蓝鲸现世”特殊动画并取消选中状态 |
-| 拖拽与反弹 | 移动并放置宠物；拖动时按速度产生挤压拉伸形变，快速甩动后会从球形帧开始播放“变成球”动画并惯性滑行；人物边界触碰屏幕时反弹，开启交互动效时碰撞会产生 Q 弹挤压；系统启用“减少动态效果”时不滑行 |
-| 完全拖出屏幕 | 宠物进入边缘隐藏状态；将指针移到对应屏幕边缘可露出召回区域 |
-| 右键宠物 | 打开快捷菜单：回家、刷新余额、打开设置或隐藏；最近约 2 分钟内在本页看过完成/待确认气泡时，多出「回到完成的会话」 |
+| 单击 | 按头部、身体或尾部播放不同回应；选中后点击页面即可让宠物走过去 |
+| 双击 | 播放“蓝鲸现世” |
+| 拖拽 | 移动宠物；快速甩出会变成球滑行，碰到屏幕边缘反弹 |
+| 右键 | 回家、刷新余额、打开设置或隐藏 |
+| 悬停 | 宠物轻微倾向光标（可在设置关闭） |
 
-### 打开设置
-
-进入 **插件 → 大肥鱼桌宠 → 该行「配置」**（0.2.x 的配置页入口；0.1.x 走「设置 → 插件」；或右键宠物选「打开设置」，插件会切到「插件」页并点开本行的「配置」），可以调整：
-
-- 显示、文字气泡、余额显示、余额提醒和回合完成提示（余额提醒与回合提示各一个开关；余额阈值、刷新间隔、API-key 授权、回合结束刷新和周/月额度阈值只能在配置文件手改）
-- 交互动效（光标倾斜跟随、点击弹跳、拖拽挤压）
-- 宠物尺寸、默认角落和会话感知范围
-- 安静、均衡、活泼三档自主活跃程度
-- 日历感知（始终开启，配置页无开关）：节日/季节动画优先只在应景时间出现；若配置的池里没有任何应景动画，退回完整池（避免无动作可播）
-- 工作、编码、阅读、搜索、思考、等待、倾听和错误等意图对应的动作
-- 自主动作、移动动作和点击回应动作池
-- 自定义动作上传、预览和删除
-- 自定义事件触发规则
-
-设置页的标题、描述、行摘要和全部开关文案跟随 Harness 的界面语言，切换语言后即时更新。
-
-设置页里的修改会自动保存并即时生效，无需重启；配置文件里的余额参数修改后需重启 DSH 生效。
+设置入口：**插件 → 大肥鱼桌宠 → 配置**，或右键宠物 → 打开设置。可调整显示与提醒、交互动效、尺寸与位置、活跃度、意图动作、动作池、自定义动作与规则，修改即时生效。详细说明见 [配置与数据](#配置与数据)。
 
 ## 功能说明
 
 ### 事件感知动作
 
-宠物会读取 Harness 会话活动，并通过 9 类意图仲裁器选择合适动作（可配置）：
+宠物读取 Harness 会话活动，并按 9 类意图选择动作（可配置）：
 
-| Harness 状态 | 默认表现示例 |
+| Harness 状态 | 默认表现 |
 |---|---|
-| Agent 编码或操作文件 | 坐在电脑前编码 |
+| 编码或操作文件 | 坐在电脑前编码 |
 | 思考与推理 | 深度思考 |
 | 阅读与检索 | 记笔记 |
-| 等待审批或用户回答 | 左右张望 |
-| 用户发送消息 | 侧耳倾听 |
+| 等待审批或回答 | 左右张望 |
+| 用户发消息 | 侧耳倾听 |
 | 工具或 Agent 出错 | 惊吓回应 |
-| 没有活动 | 待机、转向、随机动作或屏幕漫游 |
+| 没有活动 | 待机、转向、随机动作或漫游 |
 
-高频状态变化带有去抖和消退延迟，避免连续工具调用时频繁闪切。用户交互和错误等高优先级事件可以抢占当前动画。
+状态变化带去抖和消退延迟；错误、用户交互等高优先级事件可以抢占当前动画。
 
-### 自主行为与屏幕漫游
+### 自主行为与漫游
 
-- 无会话事件时持续运行自主动画链
-- 默认概率为待机 30%、转向 10%、动作 40%、移动 20%
-- 行走方向与动画朝向同步，并自动检测可用空间
-- 位置按窗口比例保存，窗口缩放后仍保持相对位置
-- 双缓冲视频交叉淡入，减少动作切换时的空白帧
-- 交互动效层：光标倾斜跟随（rAF 弹簧）、点击弹跳、拖拽挤压拉伸与滑行/反弹 Q 弹形变，可整体关闭
-- 支持系统 `prefers-reduced-motion` 设置
-- 日历感知（常开）：节日动画只在节日窗口前后出现（公历 + 农历，闰月按真实历法换算，结果与系统时区无关），四季动画只在对应季节出现；池里没有应景动画时退回完整池
-- 冷启动先用静态透明首帧占位，视频就绪后再淡入，不再出现空白期
-- 后台标签页自动暂停视频播放；余额提醒开启时余额/额度轮询降为 5 分钟下限，未开启时后台暂停轮询；同一浏览器只保留一只宠物（多标签自动让位；`localStorage` 不可用时不做单实例协调，每个标签各显示一只）
-- 拖拽落点会记住：刷新、重启、隐藏后再显示都回到原处（右键「回家」清除）
+- 无会话事件时持续自主播放；默认待机 30%、转向 10%、动作 40%、移动 20%
+- 行走方向与动画朝向同步；位置按窗口比例保存，缩放后保持相对位置
+- 双缓冲视频交叉淡入，减少切换时的空白帧
+- 交互动效：光标倾斜、点击弹跳、拖拽挤压与滑行/反弹形变，可整体关闭；支持 `prefers-reduced-motion`
+- 日历感知常开：节日/季节动画只在应景时出现，池里没有则回退完整池
+- 后台标签暂停视频，同一浏览器只保留一只宠物；拖拽落点会记住，右键「回家」清除
 
 ### 自定义触发规则
 
-可以用事件条件驱动任意内置或自定义动画：
-
-- 内置工具名匹配、工具失败、Agent 出错、回合结束和等待审批等模板
-- 多条件自由组合
-- 可配置优先级、冷却时间和动作保持时间
-- 支持“试触发”和最近触发状态
-- 与内置意图使用同一优先级仲裁机制
-- 支持本地时间（`time`，`HH:MM`）与星期（`dayOfWeek`，`0` = 周日）条件，配合「大于/小于」可写作息与周末规则
+用事件条件驱动任意内置或自定义动画：支持工具名、工具失败、Agent 出错、回合结束、等待审批等模板，多条件组合，可配置优先级、冷却和保持时间，并支持“试触发”和最近触发状态。规则与内置意图共用同一套优先级仲裁，也支持本地时间与星期条件。
 
 ### 账户余额与低余额提醒
 
-在设置里开启「显示余额」显示余额、开启「余额提醒」在钱包余额或套餐额度不足时提醒。余额来源按以下顺序选择，API-key 钱包默认查询：
+开启「显示余额」查看余额，开启「余额提醒」在余额或套餐额度不足时提醒。
 
-- **DeepSeek 账户**（已登录）：走 DSH 账户服务 `remote.account.getBalance`，不需要 API key；金额为充值 + 赠送合计。
-- **套餐 / 订阅**（Kimi Coding、GLM Coding、Qwen / Xiaomi Token Plan、ChatGPT Codex、GitHub Copilot 等）：余额区显示“套餐/订阅计费，不适用余额查询”，不查钱包；套餐额度查询见下一条。
-- **套餐额度**：Codex 读本地日志（5h/周，只读日志、不联网）；OpenCode Go 查官方接口（5h/周/月）；GLM Coding 国内站 / z.ai 国际站查官方接口（5h/周）。有额度接口时，气泡显示“5h 62% · 周 31%”，详情卡显示进度条与重置倒计时；没有接口、或接口没返回某个窗口时不伪造数字。只使用服务商官方 baseURL，自定义 baseURL 视为不支持、不发送 key。需要联网的额度查询默认使用 API key（Codex 不需要）；周/月额度剩余 ≤5% 时提醒一次，5h 窗口不参与提醒。
-- **API-key 钱包**（DeepSeek / Moonshot）：默认查询；key 只在宿主使用，只发往对应服务商的官方余额端点；未知路由不猜，自定义 baseURL 视为不支持、不发送 key。DSH 0.2.2 的内置路由里只有 DeepSeek 账户与 Moonshot（国内 / 国际站）会被自动识别；**StepFun 等其它钱包不属于内置可达项**，只有在 profile 手写自定义路由时才可能命中（见 `ROADMAP.md` 的 unsupported 说明）。
+- **DeepSeek 账户**（已登录）：走 DSH 账户服务，不需要 API key。
+- **套餐 / 订阅**（Kimi Coding、GLM Coding、Codex、Copilot 等）：余额区显示“套餐/订阅计费”，额度查询见下一条。
+- **套餐额度**：Codex 读本地日志（5h/周）；OpenCode Go 查官方接口（5h/周/月）；GLM Coding 查官方接口（5h/周）。气泡显示窗口百分比，详情显示进度条与重置倒计时；没有数据时不伪造。只使用官方 baseURL，自定义地址视为不支持。
+- **API-key 钱包**（DeepSeek / Moonshot）：key 只在宿主使用，只发往官方余额端点；未知路由不猜。
 
-低余额提醒：
-
-- 默认阈值 CNY 5 / USD 1；跌破只提醒一次，充值回到阈值以上后复位。
-- 套餐周/月额度默认剩余 ≤5% 时提醒一次；额度恢复后复位。5h 额度不参与提醒。
-- 提醒通道：**系统通知优先** —— 跌破阈值时即使页面聚焦也直接发系统通知（只出气泡不够明显），同时保留页内气泡；系统通知不可用时聚焦只出气泡，失焦走提示音 + 标题圆点。页面聚焦时系统通知发送失败会退回页内气泡。
-- 默认刷新间隔 60 秒；右键「刷新余额」立即查询余额与套餐额度（宿主 3s 下限）；当前会话回合结束会自动刷新一次。
-- 打开会话即自动识别当前模型并拉取余额，不再需要先发一次模型请求；识别期间显示“正在识别当前会话模型”。
-- 悬停余额气泡展开详情、移出收起：来源、币种与上次更新时间；金额变化带滚动动画（减少动态效果时关闭）。刷新余额和打开设置保留在右键菜单中。
-- 代理：DSH 启动时读取 `HTTPS_PROXY` / `HTTP_PROXY` / `ALL_PROXY`，插件使用普通 `fetch`，不另建代理。系统代理设置不生效；不支持 SOCKS；TLS 拦截代理需在启动前设置 `NODE_EXTRA_CA_CERTS`。
-- 余额提醒默认开启；余额相关设置里只保留「余额提醒」这一个开关，其余参数不显示，但可手动修改 profile 的 `cordis.patch.yml` 中 `whale-pet.config.balance`：`thresholds.CNY/USD`（默认 5 / 1）、`refreshMs`（默认 60000）、`allowApiKey`（默认 true）、`turnRefresh`（默认 true）、`timeoutMs`（默认 12000）、`quotaAlert.weeklyPct/monthlyPct`（默认 5），修改后重启生效。
+默认阈值 CNY 5 / USD 1，跌破只提醒一次，充值后复位；套餐周/月额度剩余 ≤5% 时提醒一次，5h 窗口不提醒。提醒优先走系统通知，同时保留页内气泡；系统通知不可用时退回提示音 + 标题圆点。余额默认 60 秒刷新，右键可立即刷新，回合结束自动刷新。代理读取 DSH 启动时的 `HTTPS_PROXY` / `HTTP_PROXY` / `ALL_PROXY`，不支持 SOCKS。
 
 ### 回合完成提示
 
-回合结束、失败或等待你审批/回答时提醒。通道只有三条：页内气泡、页面不可见/失焦时的系统通知、系统通知不可用时的提示音 + 标题圆点。
-
-- 页面聚焦时：桌宠上方出气泡并联动动画，页内只出气泡（旧的页内通知卡片与队列已移除）；其他会话带会话名，点气泡切回该会话
-- 页面失焦/最小化：使用系统通知（Windows 已实测；macOS/Linux 未真机验证；Web 首次需允许浏览器通知，Desktop 免授权）
-- 系统通知不可用：播放短提示音 + 标题 `●` 圆点（未授权、非安全上下文或无 Notification 时同理）；回到前台不再补显卡片
-- 配置页「显示与行为」只有一个「回合提示」开关：勾选即提示完成/失败/待确认，系统通知与提示音按环境自动选择
-- 后台会话的回合不受「感知范围」限制，切走会话也能收到完成提示
-- 子代理（`subagent`）会话不提示：子代理是独立子会话，完成/失败只驱动桌宠动作，不弹气泡、系统通知或提示音
+回合结束、失败或等待审批/回答时提醒：页面聚焦时出气泡并联动动画；失焦或最小化时走系统通知；系统通知不可用时播放提示音并在标题显示圆点。后台会话也会提示，子代理会话不提示。配置页只有一个「回合提示」开关。
 
 ## 动作配置
 
-完整内置动作见[动作展示](#动作展示)。动作选择器会跟随 Harness 语言显示对应语言的名称，并支持按分类、英文 ID 或名称搜索（当前界面语言、中文、英文均可）；内置动作与用户上传动作都可以加入自主动作池、绑定事件意图或用于触发规则。
+完整内置动作见[动作展示](#动作展示)。动作选择器跟随 Harness 语言显示名称，支持按分类、英文 ID 或名称搜索；内置与自定义动作都可以加入动作池、绑定意图或用于规则。
 
 ## 自定义动作
 
-可以直接在设置卡片上传 `.webm` 或 `.mp4` 文件，也可以复制到：
+在设置卡片上传 `.webm` / `.mp4`，或复制到：
 
 ```text
 $DSH_HOME/whale-pet/actions/
@@ -472,18 +419,15 @@ $DSH_HOME/whale-pet/actions/
 | 画布 | 640×360 |
 | 背景 | 透明 |
 | 脚底线 | y=330 |
-| 格式 | WebM 或 MP4 |
 | 单文件上传限制 | 64 MiB |
 | 自定义动作总容量 | 512 MiB |
-| 动作 ID | 使用文件名，支持中文；同名文件不会被覆盖 |
+| 动作 ID | 使用文件名，支持中文；同名不覆盖 |
 
-上传后的动作会进入“自定义”分类，可以加入自主动作池、绑定事件意图或用于触发规则。
-
-上传前会读取视频元数据并提醒可能的问题：MP4 没有透明通道（背景会变黑）、画幅不是 16:9（与站位和命中区对不齐）、时长超过 15 秒、元数据读不出。提醒只作建议，不阻断上传。
+上传后动作进入“自定义”分类，可加入动作池、绑定意图或用于规则。上传前会检查透明通道、画幅、时长和元数据，只提示不阻断。
 
 ## 配置与数据
 
-插件设置（0.2.x）保存在 **profile 的 `cordis.patch.yml`** 中 `whale-pet` 条目的 config 下，不再写入 `$DSH_HOME/settings.yaml`；旧版 `settings.yaml` 里的设置只在启动时做一次性导入。自定义动画保存在 `$DSH_HOME/whale-pet/actions/`。拖拽落点以 `posX`/`posY` 比例值保存在同一配置里；日历相关旧字段保留在 `calendar`（设置页已不提供开关）。插件不会把动画、设置或 API Key 上传到本项目维护者的服务器。
+设置保存在 **profile 的 `cordis.patch.yml`** 中 `whale-pet` 条目的 config 下；旧版 `settings.yaml` 只在启动时导入一次。自定义动画在 `$DSH_HOME/whale-pet/actions/`，拖拽落点以 `posX`/`posY` 保存。余额阈值、刷新间隔、API-key 授权等可在 `whale-pet.config.balance` 手改，重启生效。插件不会上传动画、设置或 API Key。
 
 常用环境变量：
 
@@ -498,7 +442,7 @@ $DSH_HOME/whale-pet/actions/
 | `ZAI_CODING_CN_API_KEY` | GLM Coding 国内站（智谱）套餐额度查询凭据来源之一 |
 | `OPENCODE_API_KEY` | OpenCode Go 套餐额度查询凭据来源之一 |
 
-凭据优先从 DSH 的凭据服务读取，其次读取同名环境变量；钱包与套餐额度也会优先使用对应服务商配置里的 `apiKeyEnv` 引用名。
+凭据优先从 DSH 凭据服务读取，其次读同名环境变量。
 
 ## 常见问题
 
