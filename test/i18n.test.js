@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 
 let plugin;
 globalThis.window = {
@@ -73,8 +73,16 @@ test('每个内置动作都有全部语言的名称和描述', () => {
 });
 
 test('配置界面所有字面量翻译键都在所有词典里', async () => {
-    const source = await readFile(new URL('../src/client/index.js', import.meta.url), 'utf8');
-    const keys = new Set([...source.matchAll(/\bt\(\s*'([^']+)'/g)].map((match) => match[1]));
+    // UI 已拆到多个模块（index.js / ui.js / 未来更多），扫描整个 src/client。
+    const dir = new URL('../src/client/', import.meta.url);
+    const files = (await readdir(dir)).filter((name) => name.endsWith('.js'));
+    const sources = await Promise.all(files.map((name) => readFile(new URL(name, dir), 'utf8')));
+    const keys = new Set(
+        [...sources.join('\n').matchAll(/\bt\(\s*'([^']+)'/g)]
+            // 动态键（'animName_' + id）只保留前缀，跳过；动作名有单独的全量断言。
+            .map((match) => match[1])
+            .filter((key) => !key.endsWith('_'))
+    );
     assert.ok(keys.size > 100, 'expected the settings UI to use the locale dictionary');
     for (const lang of LANGS) {
         for (const key of keys) {

@@ -23,10 +23,14 @@
     "build": "node scripts/build-client.mjs",
     "build:check": "node scripts/build-client.mjs --check",
     "check": "npm run build:check && node --check lib/index.js && node --check lib/client.js && node --check lib/balance-providers.js && node --check lib/deepseek-balance.js && node --check lib/balance-source.js && node --check lib/balance-quota.js",
-    "format": "prettier --write src scripts lib test",
-    "format:check": "prettier --check src scripts lib test",
+    "format": "prettier --write src scripts lib test e2e",
+    "format:check": "prettier --check src scripts lib test e2e",
     "test": "node --test",
-    "prepublishOnly": "npm run check && npm run format:check && npm test && node scripts/check-pack.mjs"
+    "prepublishOnly": "npm run verify",
+    "lint": "eslint src lib scripts test e2e",
+    "verify": "npm run check && npm run format:check && npm run lint && npm test && node scripts/check-pack.mjs",
+    "test:e2e": "playwright test",
+    "test:e2e:install": "playwright install chromium"
   },
   "main": "lib/index.js",
   "exports": {
@@ -79,7 +83,12 @@
   },
   "devDependencies": {
     "@deepseek-ai/schemastery": "^3.18.4",
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.1",
     "esbuild": "0.28.2",
-    "prettier": "^3.9.6"
+    "eslint": "10.15.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.14.0",
+    "prettier": "3.9.6"
   }
 }

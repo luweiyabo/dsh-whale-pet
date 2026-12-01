@@ -211,7 +211,7 @@ test('自定义动作清单用文件真实名生成 url，且该 url 可直接�
     }
 });
 
-test('删除自定义动作：成功 / 404 / 403 / 符号链接', async () => {
+test('删除自定义动作：成功 / 404 / 403 / 符号链接', async (t) => {
     const root = await mkdtemp(join(tmpdir(), 'whale-pet-delete-'));
     const previousDshHome = process.env.DSH_HOME;
     process.env.DSH_HOME = root;
@@ -224,7 +224,19 @@ test('删除自定义动作：成功 / 404 / 403 / 符号链接', async () => {
         await writeFile(join(dir, 'keep.mp4'), 'y');
         const outside = join(root, 'outside.webm');
         await writeFile(outside, 'secret');
-        await symlink(outside, join(dir, 'link.webm'));
+        let symlinkOk = true;
+        try {
+            await symlink(outside, join(dir, 'link.webm'));
+        } catch (error) {
+            if (error && ['EPERM', 'EACCES', 'ENOTSUP'].includes(error.code)) {
+                // Windows 默认策略不允许普通用户创建符号链接：跳过这一小段，
+                // 其余删除路径（成功 / 404 / 403）仍然验证。
+                symlinkOk = false;
+                t.diagnostic('当前环境不允许创建符号链接，跳过符号链接断言');
+            } else {
+                throw error;
+            }
+        }
 
         const removed = await invokeJson(remove, {
             method: 'DELETE',
@@ -244,13 +256,15 @@ test('删除自定义动作：成功 / 404 / 403 / 符号链接', async () => {
         assert.equal(missing.body.error, 'file-not-found');
 
         // 动作目录内的符号链接一律 404，且不能删到链接指向的真实文件
-        const linked = await invokeJson(remove, {
-            method: 'DELETE',
-            url: '/whale-pet/api/actions/delete?name=link.webm',
-        });
-        assert.equal(linked.status, 404);
-        assert.equal((await lstat(join(dir, 'link.webm'))).isSymbolicLink(), true);
-        assert.equal(await readFile(outside, 'utf8'), 'secret');
+        if (symlinkOk) {
+            const linked = await invokeJson(remove, {
+                method: 'DELETE',
+                url: '/whale-pet/api/actions/delete?name=link.webm',
+            });
+            assert.equal(linked.status, 404);
+            assert.equal((await lstat(join(dir, 'link.webm'))).isSymbolicLink(), true);
+            assert.equal(await readFile(outside, 'utf8'), 'secret');
+        }
 
         const forbidden = await invokeJson(remove, {
             method: 'DELETE',

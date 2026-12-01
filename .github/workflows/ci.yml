@@ -13,15 +13,23 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    name: Node.js ${{ matrix.node }} 发布检查
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+  verify:
+    name: ${{ matrix.os }} / Node.js ${{ matrix.node }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+
     strategy:
       fail-fast: false
       matrix:
-        # DSH 0.2.2 要求 Node >=24.9，故只跑 24.x；插件 engines.node 仍兼容 22.19（npm 提示用）
-        node: [24.x]
+        # 文档声明 Windows 已实测，因此 Windows 必须进 CI；Node 22.19 是 engines.node
+        # 的下限，也跑一遍（DSH 0.2.2 自身要求 >=24.9，发布环境仍以 24.x 为准）。
+        include:
+          - os: ubuntu-latest
+            node: 24.x
+          - os: windows-latest
+            node: 24.x
+          - os: ubuntu-latest
+            node: 22.19.0
 
     steps:
       - name: 检出代码
@@ -36,14 +44,7 @@ jobs:
       - name: 安装依赖
         run: npm ci
 
-      - name: 检查语法
-        run: npm run check
-
-      - name: 检查格式
-        run: npm run format:check
-
-      - name: 运行测试
-        run: npm test
-
-      - name: 检查 npm 发布内容
-        run: node scripts/check-pack.mjs
+      # 单一门禁入口：check（含 bundle 一致性）+ format + lint + test + check-pack。
+      # 与 prepublishOnly 调用同一个脚本，避免 CI 与本地/发布检查漂移。
+      - name: 全部质量门禁
+        run: npm run verify
