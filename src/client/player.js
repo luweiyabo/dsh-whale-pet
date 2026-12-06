@@ -75,7 +75,13 @@ export function createPlayer({
                 el.muted = true;
                 el.autoplay = true;
                 el.playsInline = true;
-                el.onended = once ? endedRef.current : undefined;
+                // 必须包一层：直接赋 endedRef.current 会把"这次渲染时"的函数对象固化下来，
+                // 长动画播完时链路状态早已变化（pickNext 捕获了旧的 playing 等）。
+                el.onended = once
+                    ? () => {
+                          if (endedRef.current) endedRef.current();
+                      }
+                    : undefined;
                 el.load();
 
                 var readyEvent = anim === FLING ? 'seeked' : 'loadeddata';
@@ -96,7 +102,19 @@ export function createPlayer({
                     frontRef.current = frontRef.current === 0 ? 1 : 0;
                     pendingRef.current = null;
                     failedAnims.delete(anim); // 加载成功：解除失败冷却（文件恢复后立即可用）
-                    el.play().catch(() => {});
+                    // 后台标签页（document.hidden）时不续播：外层 effect 只在状态翻转时
+                    // 暂停一次，而这里每次新动画就绪都是无条件 play()，会绕过那次暂停，
+                    // 让后台继续解码（正是该 effect 要避免的 CPU/GPU 占用）。
+                    // 拖出屏幕（hide.active）由外层 effect 的 wpPaused 标记兜住：
+                    // 元素上已有该标记时保持暂停，等恢复可见时统一续播。
+                    var stayPaused =
+                        (typeof document !== 'undefined' && document.hidden === true) ||
+                        el.dataset.wpPaused === '1';
+                    if (stayPaused) {
+                        el.pause();
+                    } else {
+                        el.play().catch(() => {});
+                    }
                     // 如果这是"计划中的移动"的动画，现在动画就绪，开始驱动位移
                     if (onReady) onReady(el);
                 };
