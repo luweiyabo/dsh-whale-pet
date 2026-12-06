@@ -2,7 +2,8 @@
  * 配置层：默认值、用户值合并与稀疏补丁。
  *
  * 纯函数，不依赖 React/DOM；index.js 只负责把设置服务读到的原始值交给 mergeConfig，
- * 以及把表单草稿交给 diffConfigPatch。默认值与宿主 schema 的对应关系见 ARCHITECTURE.md。
+ * 以及把表单草稿交给 diffConfigPatch。默认值与宿主 schema 的对应关系见
+ * lib/index.js 的 buildSettingsSchema（宿主 schema 是设置写入的唯一校验层）。
  */
 import { DEFAULT_NOTIFY } from './notify.js';
 import { DEFAULT_BALANCE } from './balance-alert.js';

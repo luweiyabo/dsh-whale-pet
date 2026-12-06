@@ -1680,8 +1680,7 @@ export function createWhalePet(deps) {
             onPlaying: hidePoster,
         };
         // 命中层 props：覆盖 HIT_BOX 区域，承载全部交互事件与抓取光标。
-        // 悬停注视：悬停期间 facing 跟随光标（左半→朝左/右半→朝右），
-        // 离开时恢复进入前朝向；拖拽/滑行中不启用。
+        // 悬停只切换光标样式，不改朝向（朝向反转已移除，倾斜由交互动效层负责）。
         var hitProps = {
             className: 'wp-hit',
             style: {

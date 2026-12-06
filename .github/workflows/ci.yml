@@ -21,8 +21,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 文档声明 Windows 已实测，因此 Windows 必须进 CI；Node 22.19 是 engines.node
-        # 的下限，也跑一遍（DSH 0.2.2 自身要求 >=24.9，发布环境仍以 24.x 为准）。
+        # 该项目的主要开发与使用环境是 Windows/Desktop，故 Windows 必进 CI；
+        # Node 22.19 是 engines.node 的下限，也跑一遍
+        # （DSH 0.2.2 自身要求 >=24.9，发布环境仍以 24.x 为准）。
         include:
           - os: ubuntu-latest
             node: 24.x
