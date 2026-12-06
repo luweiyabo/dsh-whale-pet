@@ -430,6 +430,9 @@ export function subscribeSessionActivity(
             )) {
                 if (disposed || controller.signal.aborted || watches.get(id) !== watch) break;
                 if (frame.type === 'snapshot') {
+                    // 流真正建立起快照：标记已成功打开，并清零重连退避计数。
+                    watch.opened = true;
+                    watch.failures = 0;
                     watch.cursor = frame.cursor;
                     send({ type: 'activity/reset', sessionId: id });
                     // 只恢复当前未结束回合的状态；历史不触发规则、用量查询或错误气泡。
@@ -488,8 +491,15 @@ export function subscribeSessionActivity(
             // Remote 负责鉴权及宿主代际；本订阅在流结束后重新获取权威快照。
         }
         if (!disposed && !controller.signal.aborted && watches.get(id) === watch) {
-            send({ type: 'activity/reset', sessionId: id });
-            watch.timer = setTimeout(() => open(id, watch), options.reconnectMs ?? 2000);
+            // 只有在"曾经成功打开过流"之后才 reset：remote.session 未就绪时
+            // 从未产生过任何意图，reset 纯属噪音（每轮重连都在清空引擎状态）。
+            if (watch.opened) send({ type: 'activity/reset', sessionId: id });
+            // 流不可用（宿主服务未就绪/被 inject 守卫拒绝）时指数退避，
+            // 上限 30s；避免每 2 秒一次无限重连把引擎重置成抖动。
+            watch.failures = (watch.failures ?? 0) + 1;
+            const base = options.reconnectMs ?? 2000;
+            const delay = Math.min(base * 2 ** Math.min(watch.failures - 1, 4), 30000);
+            watch.timer = setTimeout(() => open(id, watch), delay);
         }
     };
     const reconcile = () => {
