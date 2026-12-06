@@ -563,9 +563,14 @@ export function createActivitySystem({ normalizeAnimId }) {
         var timer = null;
         var listeners = new Set();
         var active = {};
+        // 当前已排定的目标意图：只在"目标"真正变化时才重排 timer。
+        // 否则流式输出（assistant/chunk，每秒数十帧）会持续 clear+重排 debounce，
+        // 让已就绪的高优先级意图（错误/待确认）永远轮不到执行。
+        var pendingTarget = null;
 
         var applyNow = () => {
             timer = null;
+            pendingTarget = null;
             var next = highestIntent(active, opts.ruleMeta);
             if (next !== current) {
                 current = next;
@@ -584,15 +589,20 @@ export function createActivitySystem({ normalizeAnimId }) {
                     if (timer) {
                         clearTimeout(timer);
                         timer = null;
+                        pendingTarget = null;
                     }
                     return;
                 }
+                // 目标意图没变（同一高优先级意图持续存在，只是活跃集合被高频帧刷新）
+                // → 保留已排定的 timer，不重排，否则 debounce 永不到期。
+                if (timer && pendingTarget === raw) return;
                 // 动态读 opts（设置保存后无需重建仲裁器即生效）
                 var delay =
                     intentPriorityOf(raw, opts.ruleMeta) > intentPriorityOf(current, opts.ruleMeta)
                         ? opts.debounceMs
                         : opts.lingerMs;
                 if (timer) clearTimeout(timer);
+                pendingTarget = raw;
                 timer = setTimeout(applyNow, delay);
             },
             subscribe(fn) {
@@ -602,6 +612,7 @@ export function createActivitySystem({ normalizeAnimId }) {
             dispose() {
                 if (timer) clearTimeout(timer);
                 timer = null;
+                pendingTarget = null;
                 listeners.clear();
             },
         };
