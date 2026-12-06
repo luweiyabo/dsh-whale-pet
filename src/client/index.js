@@ -283,7 +283,11 @@ window.__ModuleLoader__.load({
         var { useVideoLayer, useStaticLayer } = createPlayer({
             react,
             animUrl,
+            IDLE,
+            FLING,
+            FLING_START_SEC,
             failedAnims,
+            MOVE_FALLBACK_DURATION,
             STATIC_ONCE_SEC,
         });
 

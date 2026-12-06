@@ -120,9 +120,15 @@ export function useMotionRuntime(deps) {
             targetY: cy / window.innerHeight,
             dir,
         };
-        // 移动动画一次性播放，播完 ended → handleEnded → 进动画链
+        // 移动动画一次性播放，播完 ended → handleEnded → 进动画链。
+        // 注意：挑不出动画时必须回滚上面已写入的 pendingMoveRef，否则计划悬挂，
+        // 后续 tryPlanMove 会在 `pendingMoveRef.current` 判定处直接 return true，
+        // 而 behavior-chain 拿到 true 就什么都不播 —— 宠物永久停在最后一帧。
         var moveAnim = pickFrom(moves);
-        if (!moveAnim) return false; // 移动池全悬空：不移动，调用方回落随机动作
+        if (!moveAnim) {
+            pendingMoveRef.current = null; // 移动池全悬空：撤销计划，调用方回落随机动作
+            return false;
+        }
         playNext(moveAnim, true);
         return true;
     };
