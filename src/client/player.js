@@ -8,6 +8,36 @@
  *
  * 依赖由 createPlayer 注入，避免模块级单例与宿主环境耦合。
  */
+
+/**
+ * 暂停两路视频层（后台标签页 / 拖出屏幕时调用）。
+ * 必须给**两路都打标记**，包括当时已经暂停的缓冲层：隐藏期间新动画会落到
+ * 另一层，player 的就绪回调靠这个标记保持暂停，回前台后 resumeVideoLayers
+ * 才知道该续播哪一层。
+ */
+export function pauseVideoLayers(elements) {
+    for (var i = 0; i < elements.length; i += 1) {
+        var el = elements[i];
+        if (!el) continue;
+        el.dataset.wpPaused = '1';
+        if (!el.paused) el.pause();
+    }
+}
+
+/**
+ * 恢复两路视频层：清掉暂停标记，只续播仍在前景、且没有播完的那一路。
+ * 已播完（ended）的一次性动画不重播，交给行为链的下一个动画。
+ */
+export function resumeVideoLayers(elements) {
+    for (var i = 0; i < elements.length; i += 1) {
+        var el = elements[i];
+        if (!el) continue;
+        var wasPaused = el.dataset.wpPaused === '1';
+        delete el.dataset.wpPaused;
+        if (wasPaused && !el.ended && el.classList.contains('is-front')) el.play().catch(() => {});
+    }
+}
+
 export function createPlayer({
     react,
     animUrl,
@@ -111,6 +141,9 @@ export function createPlayer({
                         (typeof document !== 'undefined' && document.hidden === true) ||
                         el.dataset.wpPaused === '1';
                     if (stayPaused) {
+                        // 留下标记：回前台时 resumeVideoLayers 只认这个标记，
+                        // 否则后台就绪的新前景层永远不会被续播（宠物冻在第一帧）。
+                        el.dataset.wpPaused = '1';
                         el.pause();
                     } else {
                         el.play().catch(() => {});

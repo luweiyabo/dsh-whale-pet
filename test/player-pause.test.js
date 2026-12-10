@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPlayer } from '../src/client/player.js';
+import { createPlayer, pauseVideoLayers, resumeVideoLayers } from '../src/client/player.js';
 
 // 回归（后台暂停被后续动画绕过）：
 // whale-pet 里那个 effect 只在 [docVisible, isLeader, hide.active] 翻转时暂停一次。
@@ -47,6 +47,7 @@ function fakeVideo(name) {
         ontimeupdate: null,
         onended: undefined,
         paused: false,
+        ended: false,
         playCalls: 0,
         pauseCalls: 0,
         classList: {
@@ -109,6 +110,7 @@ test('document.hidden 时新动画就绪不续播', (t) => {
         videoB.emit('loadeddata');
         const totalPlay = videoA.playCalls + videoB.playCalls;
         assert.equal(totalPlay, 0, '后台标签页下不应调用 play()');
+        assert.equal(videoB.dataset.wpPaused, '1', '后台就绪的层必须保留暂停标记');
     } finally {
         if (prevDoc === undefined) delete globalThis.document;
         else globalThis.document = prevDoc;
@@ -134,6 +136,64 @@ test('前台正常时就绪仍要播放（修复不能误伤）', () => {
         videoA.emit('loadeddata');
         videoB.emit('loadeddata');
         assert.equal(videoA.playCalls + videoB.playCalls, 1, '前台应当播放且只播一次');
+    } finally {
+        if (prevDoc === undefined) delete globalThis.document;
+        else globalThis.document = prevDoc;
+    }
+});
+
+test('隐藏期间就绪的新动画保留暂停标记，回前台能续播', () => {
+    const prevDoc = globalThis.document;
+    globalThis.document = { hidden: false };
+    try {
+        const { play, videoA, videoB } = makeLayer();
+        play('idle', true);
+        videoB.emit('loadeddata'); // B 成为前景并播放
+        assert.equal(videoB.playCalls, 1);
+
+        // 切后台：两路都标记（包括当时已暂停的缓冲层 A）
+        globalThis.document.hidden = true;
+        pauseVideoLayers([videoA, videoB]);
+        assert.equal(videoA.dataset.wpPaused, '1');
+        assert.equal(videoB.dataset.wpPaused, '1');
+
+        // 后台期间来了新动画：目标是非前景的 A；就绪后保持暂停并保留标记
+        play('coding', false);
+        videoA.emit('loadeddata');
+        assert.equal(videoA.classList.contains('is-front'), true);
+        assert.equal(videoA.paused, true);
+        assert.equal(videoA.playCalls, 0);
+        assert.equal(videoA.dataset.wpPaused, '1', '后台就绪的层必须保留暂停标记');
+
+        // 回前台：只续播前景 A，非前景不重播
+        globalThis.document.hidden = false;
+        resumeVideoLayers([videoA, videoB]);
+        assert.equal(videoA.playCalls, 1, '前台应续播');
+        assert.equal(videoA.paused, false);
+        assert.equal(videoA.dataset.wpPaused, undefined);
+        assert.equal(videoB.dataset.wpPaused, undefined);
+    } finally {
+        if (prevDoc === undefined) delete globalThis.document;
+        else globalThis.document = prevDoc;
+    }
+});
+
+test('拖出屏幕（hide.active）期间新动画也不在后台解码', () => {
+    const prevDoc = globalThis.document;
+    globalThis.document = { hidden: false };
+    try {
+        const { play, videoA, videoB } = makeLayer();
+        play('idle', true);
+        videoB.emit('loadeddata');
+        pauseVideoLayers([videoA, videoB]); // 模拟 hide.active=true
+
+        play('coding', false);
+        videoA.emit('loadeddata');
+        assert.equal(videoA.paused, true, '带标记的层就绪后必须保持暂停');
+        assert.equal(videoA.playCalls, 0);
+
+        resumeVideoLayers([videoA, videoB]);
+        assert.equal(videoA.playCalls, 1);
     } finally {
         if (prevDoc === undefined) delete globalThis.document;
         else globalThis.document = prevDoc;

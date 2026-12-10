@@ -16,6 +16,7 @@ import { useMotionRuntime } from './motion-runtime.js';
 import { createPetMenu } from './pet-menu.js';
 import { createPetBubbles } from './pet-bubbles.js';
 import { createBehaviorChain } from './behavior-chain.js';
+import { pauseVideoLayers, resumeVideoLayers } from './player.js';
 import { useInteractions } from './interactions.js';
 import {
     POSTER_URL,
@@ -951,20 +952,12 @@ export function createWhalePet(deps) {
         useEffect(() => {
             var videos = [videoARef.current, videoBRef.current];
             if (!docVisible || hide.active) {
-                videos.forEach((el) => {
-                    if (el && !el.paused) {
-                        el.dataset.wpPaused = '1';
-                        el.pause();
-                    }
-                });
+                // 两路都标记（含已暂停的缓冲层）：隐藏期间新动画会落到另一层，
+                // 就绪回调靠标记保持暂停；恢复时统一清理并只续播前景。
+                pauseVideoLayers(videos);
                 return;
             }
-            videos.forEach((el) => {
-                if (el && el.dataset.wpPaused) {
-                    delete el.dataset.wpPaused;
-                    if (el.classList.contains('is-front')) el.play().catch(() => {});
-                }
-            });
+            resumeVideoLayers(videos);
             // 回到前台补一次余额（后台期间被 pageVisible 拦下的轮询）；仅主标签
             if (!isLeader) return;
             var c = cfgRef.current;
