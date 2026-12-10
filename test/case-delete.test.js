@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, writeFile, readdir, rm, unlink } from 'node:fs/promises';
+import { access, mkdtemp, writeFile, rm, unlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { scanCustomActions, validateCustomActionFileName, resolveExistingActionFile } from '../lib/index.js';
@@ -11,15 +11,22 @@ import { scanCustomActions, validateCustomActionFileName, resolveExistingActionF
 // 客户端删除时把该名字回传；validateCustomActionFileName 会把它归一化成
 // 'Dance.mp4'，删除路由若直接用这个名字拼路径 → ext4 上 ENOENT → 永远删不掉。
 //
-// 修复方式：删除路由先用 resolveExistingActionFile 在目录里做大小写不敏感匹配，
+// 修复方式：删除路由先按客户端回传的原始名精确匹配，再回落到大小写不敏感匹配，
 // 定位磁盘真实文件名（上传路径仍保持归一化行为不变）。
 
+// 判断依据必须是“小写路径能否访问”，不能看 readdir 返回的名字：NTFS / APFS
+// 大小写不敏感但保留创建时的大小写，readdir 仍返回 Probe.TXT，会被误判成
+// 敏感盘，进而让下面的用例在不敏感盘上跑（最终断言归一化名必然失败）。
 const isCaseSensitive = await (async () => {
     const d = await mkdtemp(join(tmpdir(), 'wp-case-'));
     try {
         await writeFile(join(d, 'Probe.TXT'), 'x');
-        const names = await readdir(d);
-        return !names.includes('probe.txt');
+        try {
+            await access(join(d, 'probe.txt'));
+            return false;
+        } catch {
+            return true;
+        }
     } finally {
         await rm(d, { recursive: true, force: true });
     }
@@ -77,6 +84,54 @@ test('不存在的文件返回 undefined（不能误删别的东西）', async (
         await writeFile(join(dir, 'other.mp4'), 'fake');
         const realName = await resolveExistingActionFile(dir, 'missing.mp4');
         assert.equal(realName, undefined);
+    } finally {
+        await rm(dir, { recursive: true, force: true });
+    }
+});
+
+test('仅大小写不同的两个文件：按原始名删除只删对应文件', async (t) => {
+    if (!isCaseSensitive) {
+        t.skip('当前文件系统大小写不敏感，无法构造仅大小写不同的两个文件');
+        return;
+    }
+    const dir = await mkdtemp(join(tmpdir(), 'wp-del4-'));
+    try {
+        await writeFile(join(dir, 'Dance.MP4'), 'upper');
+        await writeFile(join(dir, 'Dance.mp4'), 'lower');
+        const listed = await scanCustomActions(dir);
+        assert.equal(listed.length, 2);
+
+        // 模拟删除路由：requestedName 是客户端回传的磁盘真实名
+        const requestedName = 'Dance.MP4';
+        const action = validateCustomActionFileName(requestedName);
+        const realName =
+            (await resolveExistingActionFile(dir, requestedName)) ??
+            (await resolveExistingActionFile(dir, action.file));
+        assert.equal(realName, 'Dance.MP4', '原始名必须精确命中，不能落到 Dance.mp4');
+
+        await unlink(join(dir, realName));
+        const after = await scanCustomActions(dir);
+        assert.deepEqual(
+            after.map((a) => a.file),
+            ['Dance.mp4'],
+            '只应删除 Dance.MP4，保留 Dance.mp4'
+        );
+    } finally {
+        await rm(dir, { recursive: true, force: true });
+    }
+});
+
+test('回退匹配存在歧义时拒绝猜测（不误删）', async (t) => {
+    if (!isCaseSensitive) {
+        t.skip('当前文件系统大小写不敏感，无法构造仅大小写不同的两个文件');
+        return;
+    }
+    const dir = await mkdtemp(join(tmpdir(), 'wp-del5-'));
+    try {
+        await writeFile(join(dir, 'Dance.MP4'), 'upper');
+        await writeFile(join(dir, 'Dance.mp4'), 'lower');
+        // 精确名不存在、且有两个仅大小写不同的候选：必须返回 undefined
+        assert.equal(await resolveExistingActionFile(dir, 'DANCE.mp4'), undefined);
     } finally {
         await rm(dir, { recursive: true, force: true });
     }
