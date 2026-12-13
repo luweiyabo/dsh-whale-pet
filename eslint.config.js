@@ -29,7 +29,11 @@ export default [
         plugins: { 'react-hooks': reactHooks },
         rules: {
             'react-hooks/rules-of-hooks': 'error',
-            'react-hooks/exhaustive-deps': 'warn',
+            // 客户端统一用 ref 读取最新值（cfgRef / playingRef / intentRef 等），
+            // 订阅与回调刻意只依赖稳定引用，避免每次渲染重建事件流、视频层和监听。
+            // exhaustive-deps 对这套写法全是误报（会要求把 ref 拆进依赖数组），
+            // 故关闭；调用顺序仍由 rules-of-hooks 把关。
+            'react-hooks/exhaustive-deps': 'off',
             'no-unused-vars': [
                 'warn',
                 { args: 'none', caughtErrors: 'none', varsIgnorePattern: '^_' },

@@ -3,8 +3,8 @@
  * 事件匹配/冷却在 activity.js；依赖由 createRulesUi(deps) 注入。
  */
 export function createRulesUi({ h, react, kit, normalizeRule, isSafeRegexPattern, localizedAnimName }) {
-    var { useState, useEffect, useRef } = react;
-    var { ActionPicker, IconX, IconPlus, IconPlay, NumInput } = kit;
+    var { useState } = react;
+    var { ActionPicker, IconX, IconPlus, IconPlay } = kit;
 
     // ---- 规则编辑词汇表（字段/op/事件类型下拉数据源） ----
     var FIELD_OPTS = [

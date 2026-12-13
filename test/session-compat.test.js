@@ -458,3 +458,49 @@ test('ERROR 脉冲重复触发会重置保持窗口：3s 内二次出错从第�
     assert.equal(state.active.ERROR, undefined, '第二次错误后保持窗口到期');
     stop();
 });
+
+test('0.3.0：sessionStatus 是受 inject 守卫的子服务时，优先用注入实例且不抛错', async () => {
+    const f = fixture();
+    Object.defineProperty(f.uiSession, 'sessionStatus', {
+        get() {
+            throw new Error('cannot get property "uiSession.sessionStatus" without inject');
+        },
+    });
+    const status = observable(new Map([['a', { running: true }]]));
+    const frames = [];
+    const stop = subscribeSessionActivity(
+        { ...f, getSessionStatus: () => status },
+        (frame) => frames.push(frame),
+        {
+            scope: 'current',
+        }
+    );
+    assert.equal(
+        frames.some(
+            (frame) =>
+                frame.type === 'host/session-status' && frame.sessionId === 'a' && frame.running === true
+        ),
+        true
+    );
+    status.set(new Map([['a', { running: false }]]));
+    await delay(5);
+    assert.equal(frames.at(-1).type, 'host/session-status');
+    assert.equal(frames.at(-1).running, false);
+    stop();
+});
+
+test('0.3.0：没有注入 sessionStatus 时按会话列表判定 running，守卫异常不外泄', () => {
+    const f = fixture();
+    Object.defineProperty(f.uiSession, 'sessionStatus', {
+        get() {
+            throw new Error('cannot get property "uiSession.sessionStatus" without inject');
+        },
+    });
+    const frames = [];
+    const stop = subscribeSessionActivity(f, (frame) => frames.push(frame), { scope: 'current' });
+    assert.equal(
+        frames.some((frame) => frame.type === 'host/session-status' && frame.running === true),
+        true
+    );
+    stop();
+});

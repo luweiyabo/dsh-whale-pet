@@ -25,7 +25,6 @@ import {
     pageFocused,
     prefersReducedMotion,
     edgeZoneHit,
-    leaderRecordFresh,
     createEnv,
 } from './env.js';
 import {
@@ -35,7 +34,6 @@ import {
     GREET_ANIM,
     DRAG,
     FLING,
-    FLING_START_SEC,
     WALK_ANIM,
     RUN_ANIM,
     RUN_DISTANCE_PX,
@@ -60,7 +58,6 @@ import {
     BOUNCE_SQUASH_MIN,
     GROUND_FRICTION_TAU,
     COAST_STRETCH_MAX,
-    NON_MIRRORED_ANIMS,
     animFacingTransform,
     clickZoneIndex,
     estimateVelocity,
@@ -852,17 +849,9 @@ export function createWhalePet(deps) {
         var {
             balanceEnabled,
             showMeterBubble,
-            persistBalanceAlert,
-            dispatchAlertText,
-            dispatchBalanceAlert,
-            dispatchQuotaAlert,
-            applyBalanceReady,
-            balanceErrorCodeOf,
-            refreshQuota,
             refreshBalance,
             scheduleTurnBalanceRefresh,
             adoptModel,
-            resolveModelFromHost,
             resolveSessionModel,
         } = balanceRuntime;
 
@@ -894,7 +883,6 @@ export function createWhalePet(deps) {
             }
             // 每次事件意图只完整播放一个动作；行为仍持续时转入自主链，
             // 后续新事件产生新意图后再切换，不重复当前映射动作。
-            var intent = intentRef.current;
             var intentAction = intentActionRef.current;
             if (intentAction && !intentAction.completed && intentAction.anim === cur) {
                 intentAction.completed = true;
@@ -932,7 +920,7 @@ export function createWhalePet(deps) {
             tryFollowPointer,
             tryPlanMove,
         });
-        var { situationalActs, pickNext } = behaviorChain;
+        var { pickNext } = behaviorChain;
 
         // ---- 状态驱动播放：playing 一变就切换视频 ----
         useEffect(() => {
@@ -1248,7 +1236,6 @@ export function createWhalePet(deps) {
         useEffect(() => {
             var c = cfgRef.current;
             if (!c || !(c.meter || (c.balance && c.balance.alert)) || !isLeader) return;
-            var sessionId = currentSessionRef.current;
             currentModelRef.current = { route: '', model: '' };
             meterBalanceRef.current = {
                 at: 0,
@@ -1481,7 +1468,6 @@ export function createWhalePet(deps) {
             stopDrive,
             startInertia,
             stopInertia,
-            planWalkTo,
             tryFollowPointer,
             moveToRef,
         } = motionRuntime;
@@ -1503,9 +1489,6 @@ export function createWhalePet(deps) {
             fxCfgOn,
             fxAnimRef,
             fxStopTilt,
-            fxApplyTilt,
-            fxStepTilt,
-            fxNudgeTilt,
             fxDragTransform,
             fxDragReset,
             fxPop,

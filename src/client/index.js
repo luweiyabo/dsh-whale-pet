@@ -55,47 +55,29 @@ import {
     pageVisible,
     pageFocused,
     prefersReducedMotion,
-    edgeZoneHit,
     leaderRecordFresh,
 } from './env.js';
 import {
     IDLE,
-    TURN,
     TARGET_MOVE_ANIM,
     GREET_ANIM,
-    DRAG,
     FLING,
     FLING_START_SEC,
     WALK_ANIM,
     RUN_ANIM,
-    RUN_DISTANCE_PX,
     DOUBLE_ANIM,
     DOUBLE_CLICK_MS,
-    MOVE_MIN_PX,
-    MOVE_MAX_PX,
-    MOVE_MARGIN,
-    MOVE_LEAD_SEC,
-    MOVE_TAIL_SEC,
     MOVE_FALLBACK_DURATION,
-    CLICK_MOVE_MIN_PX,
     FOLLOW_CHANCE,
-    FOLLOW_MIN_PX,
-    FOLLOW_STOP_PX,
     INERTIA_MIN_SPEED,
     INERTIA_TAU,
     INERTIA_STOP_SPEED,
     BOUNCE_RESTITUTION,
-    BOUNCE_TANGENTIAL,
-    BOUNCE_MIN_SPEED,
-    BOUNCE_SQUASH_MIN,
     GROUND_FRICTION_TAU,
-    COAST_STRETCH_MAX,
-    NON_MIRRORED_ANIMS,
     animFacingTransform,
     clickZoneIndex,
     estimateVelocity,
     characterCollisionBounds,
-    randomInt,
 } from './motion.js';
 import { createPlayer } from './player.js';
 import { createI18n } from './i18n.js';
@@ -149,7 +131,7 @@ window.__ModuleLoader__.load({
 
         // ---- 从 DSH 外壳拿 React（不能自己打包） ----
         var react = require('react');
-        var { useState, useEffect, useRef, useCallback, useSyncExternalStore } = react;
+        var { useState, useEffect, useRef, useSyncExternalStore } = react;
         var emptySubscribe = () => () => {};
         var emptySnapshot = () => undefined;
         // h = React.createElement：语义为 (type, props, ...children)——
@@ -187,7 +169,6 @@ window.__ModuleLoader__.load({
             animUrl,
             staticFrameUrl,
             animName,
-            animDescription,
             localizedAnimName,
             localizedAnimDescription,
             normalizeAnimId,
@@ -930,6 +911,43 @@ window.__ModuleLoader__.load({
                     return undefined;
                 }
             };
+            // 0.3.0：sessionStatus 从 uiSession 上的普通属性变成独立的 Cordis 子服务
+            // （服务名 'uiSession.sessionStatus'，由 client-ui-session-status 提供）。
+            // 属性访问要过 inject 守卫，而客户端半侧只注入 slots，直接读会抛
+            // `cannot get property "uiSession.sessionStatus" without inject`，
+            // 并让 shell.overlay 条目整条崩溃（桌宠消失）。这里按服务名惰性注入取值，
+            // 旧宿主（0.2.x 及更早）没有该服务名时回落到 uiSession 属性。
+            var sessionStatusService = null;
+            if (typeof ctx.inject === 'function') {
+                try {
+                    ctx.inject(['uiSession.sessionStatus'], (ready) => {
+                        try {
+                            var sub =
+                                ready && typeof ready.get === 'function'
+                                    ? ready.get('uiSession.sessionStatus')
+                                    : ready && ready.uiSession
+                                      ? ready.uiSession.sessionStatus
+                                      : undefined;
+                            sessionStatusService = sub || null;
+                        } catch (e) {
+                            sessionStatusService = null;
+                        }
+                    });
+                } catch (e) {
+                    /* 旧宿主没有该服务名 */
+                }
+            }
+            var readSessionStatus = () => {
+                if (sessionStatusService) return sessionStatusService;
+                var ui = readUiSession();
+                if (!ui) return undefined;
+                try {
+                    return ui.sessionStatus;
+                } catch (e) {
+                    // 0.3.0 未注入/尚未就绪：按「未知」处理，不能让它冒泡
+                    return undefined;
+                }
+            };
             // remote.account 只做软获取：未安装账户插件/非 owner 时不能阻塞挂载。
             var remoteAccount = undefined;
             try {
@@ -962,6 +980,7 @@ window.__ModuleLoader__.load({
                     uiSession: readUiSession(),
                     getRemoteSession: readRemoteSession,
                     getUiSession: readUiSession,
+                    getSessionStatus: readSessionStatus,
                     // 0.2.2 起 remote 的子命名空间是 traced service：属性访问要过 inject
                     // 守卫（客户端半侧只注入 slots），必须用不需要注入的服务名读取，
                     // 否则设置面板会等满超时后报「无法读取设置」。

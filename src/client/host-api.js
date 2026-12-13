@@ -333,7 +333,7 @@ export function resolveHostApi(connection, services = {}) {
 // control 流由 sessions 服务维护。仅为当前/正在运行的会话开只读 follow，
 // 不下载全部历史，不激活 Agent，也不参与审批/问答的回答链。
 export function subscribeSessionActivity(
-    { sessions, remote, remoteSession, uiSession, getRemoteSession, getUiSession },
+    { sessions, remote, remoteSession, uiSession, getRemoteSession, getUiSession, getSessionStatus },
     emit,
     options = {}
 ) {
@@ -372,11 +372,37 @@ export function subscribeSessionActivity(
     };
     // 0.1.2：uiSession.pendingInteractions（Map<id,{key,kind}>）。
     // 0.2.0：uiSession.sessionStatus（Map<id,{running,pendingInteraction:{key,kind}}>）。
+    // 0.3.0：sessionStatus 是独立子服务（uiSession.sessionStatus），经 uiSession 属性访问
+    // 会命中 Cordis 的 inject 守卫（"cannot get property ... without inject"）。先试注入
+    // 好的子服务，再回落到旧宿主的普通属性；任何一步抛错都按「不可用」处理，
+    // 不能让异常冒泡到 shell.overlay（会让整只桌宠崩溃）。
+    const statusStoreOf = () => {
+        if (typeof getSessionStatus === 'function') {
+            try {
+                const injected = getSessionStatus();
+                if (injected) return injected;
+            } catch {
+                /* 注入尚未就绪 */
+            }
+        }
+        const ui = readUiSession();
+        if (!ui) return undefined;
+        try {
+            return ui.sessionStatus;
+        } catch {
+            return undefined;
+        }
+    };
     const pendingStoreOf = () => {
         const ui = readUiSession();
-        return ui ? (ui.pendingInteractions ?? ui.sessionStatus) : undefined;
+        if (!ui) return undefined;
+        try {
+            if (ui.pendingInteractions) return ui.pendingInteractions;
+        } catch {
+            /* 旧宿主没有该属性 */
+        }
+        return statusStoreOf();
     };
-    const statusStoreOf = () => readUiSession()?.sessionStatus;
     // running 判定：0.2.0 以 uiSession.sessionStatus（Map<id,{running,...}>）为准；
     // 0.1.2 回落到 sessions.list.byId[id].running。
     const runningOf = (id, listSnapshot) => {
@@ -505,7 +531,16 @@ export function subscribeSessionActivity(
     const reconcile = () => {
         const list = sessions.list.getSnapshot();
         // 0.1.2：list 快照含 current；0.2.0：list 不再含 current，改由 uiSession.current 提供。
-        const currentId = list.current ?? readUiSession()?.current?.getSnapshot?.()?.key;
+        // current 是 UiSession 的实例字段（不是子服务），但仍防御性包一层：
+        // 任一宿主代际的形状差异都不该让事件订阅整体抛错。
+        let currentId = list.current;
+        if (currentId === undefined) {
+            try {
+                currentId = readUiSession()?.current?.getSnapshot?.()?.key;
+            } catch {
+                currentId = undefined;
+            }
+        }
         const ids = new Set(currentId ? [currentId] : []);
         // watchAllRunning：完成提示要收到的后台会话事件不受 scope 限制。
         // 只 follow「正在运行」的会话，idle 会话不订阅，避免无意义的历史拉取。

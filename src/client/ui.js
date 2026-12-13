@@ -14,9 +14,6 @@ export function createUi(deps) {
         mergeConfig,
         diffConfigPatch,
         SETTINGS_NS,
-        normalizeRule,
-        localizedAnimName,
-        localizedAnimDescription,
         probeVideoFile,
         customVideoWarnings,
         enterSettingsPanel,
@@ -24,10 +21,6 @@ export function createUi(deps) {
         i18n,
         kit,
         rulesUi,
-        require,
-        animEntry,
-        animUrl,
-        isSafeRegexPattern,
         prefersReducedMotion,
         createSystemNotifier,
         notificationEnvironment,
@@ -37,9 +30,9 @@ export function createUi(deps) {
         DEFAULT_NOTIFY,
         DEFAULT_BALANCE,
     } = deps;
-    var { useState, useEffect, useRef, useCallback } = react;
+    var { useState, useEffect, useRef } = react;
     var { useTranslate } = i18n;
-    var { ActionPicker, NumInput, IconX, IconPlus, IconPlay, IconChevron } = kit;
+    var { ActionPicker, NumInput, IconPlus, IconChevron } = kit;
     var { RuleEditor, RulesSection, EVENT_TYPES, RULE_TEMPLATES, relTime, condSummary } = rulesUi;
 
     // ============================================================================

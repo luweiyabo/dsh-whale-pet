@@ -234,9 +234,9 @@ dsh-whale-pet 是一个面向 [DeepSeek Harness](https://github.com/deepseek-ai/
 
 | 项目 | 要求 |
 |---|---|
-| 插件本身 | `@luweiyabo/dsh-whale-pet` 0.2.x（以 npm `latest` 为准；`dsh plugin ... add` 默认安装最新版） |
-| DeepSeek Harness | `^0.1.0-rc.6 \|\| ^0.1.2-rc.1 \|\| ^0.2.0-rc.2 \|\| ^0.2.2-rc.1`（`package.json` 的 `engines.dsh`，DSH 按它判定兼容；0.2.2 为开发者预览版，Web profile） |
-| Node.js | `^22.19.0 \|\| >=24.0.0`（插件 `engines.node`，只是 npm 安装提示）；**DSH 0.2.2 自身要求 Node >=24.9.0**，实际以 DSH 的 `engines.node` 为准 |
+| 插件本身 | `@luweiyabo/dsh-whale-pet` 0.3.x（以 npm `latest` 为准；`dsh plugin ... add` 默认安装最新版） |
+| DeepSeek Harness | `^0.1.0-rc.6 \|\| ^0.1.2-rc.1 \|\| ^0.2.0-rc.2 \|\| ^0.2.2-rc.1 \|\| ^0.3.0-rc.1`（`package.json` 的 `engines.dsh`，DSH 按它判定兼容；已在 0.3.0-rc.1 的 Web profile 实测） |
+| Node.js | `^22.19.0 \|\| >=24.0.0`（插件 `engines.node`，只是 npm 安装提示）；**DSH 0.3.0 自身要求 Node 24.22.3+（24.x）或 26.13.1+**，实际以 DSH 的 `engines.node` 为准 |
 | pnpm | 可在命令行中使用；`dsh plugin` 会把插件管理命令转发给 pnpm |
 
 ### 从 npm 安装
@@ -436,7 +436,7 @@ $DSH_HOME/whale-pet/actions/
 | `DSH_HOME` | 指定 DSH 数据目录；未设置时使用 DSH 默认目录 |
 | `DEEPSEEK_API_KEY` | DeepSeek 钱包余额查询凭据来源之一 |
 | `MOONSHOT_API_KEY` | Moonshot 钱包余额查询凭据来源之一 |
-| `STEPFUN_API_KEY` | StepFun 钱包余额查询凭据（仅在 profile 手写自定义路由时可达；DSH 0.2.2 无内置 StepFun 路由） |
+| `STEPFUN_API_KEY` | StepFun 钱包余额查询凭据（仅在 profile 手写自定义路由时可达；DSH 无内置 StepFun 路由） |
 | `CODEX_HOME` | Codex 本地会话日志目录（用于套餐额度）；默认 `~/.codex` |
 | `ZAI_API_KEY` | z.ai（GLM Coding 国际站）套餐额度查询凭据来源之一 |
 | `ZAI_CODING_CN_API_KEY` | GLM Coding 国内站（智谱）套餐额度查询凭据来源之一 |

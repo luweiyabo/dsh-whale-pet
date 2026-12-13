@@ -47,7 +47,7 @@ export function useBalanceRuntime(deps) {
         writeAlertStore,
         react,
     } = deps;
-    var { useCallback, useRef, useState, useEffect } = react;
+    var { useCallback } = react;
 
     // ---- 余额提示：来源判定、拉取、阈值提醒 ----
     var balanceEnabled = useCallback(() => {

@@ -57,9 +57,9 @@ See the [complete gallery of all 95 actions](https://github.com/luweiyabo/dsh-wh
 
 | Item | Requirement |
 |---|---|
-| Plugin | `@luweiyabo/dsh-whale-pet` 0.2.x (npm `latest` wins; `dsh plugin ... add` installs the newest release) |
-| DeepSeek Harness | `^0.1.0-rc.6 \|\| ^0.1.2-rc.1 \|\| ^0.2.0-rc.2 \|\| ^0.2.2-rc.1` (`engines.dsh` in `package.json`; DSH checks this field for compatibility; 0.2.2 is a developer preview, Web profile) |
-| Node.js | `^22.19.0 \|\| >=24.0.0` (the plugin's `engines.node` is only an npm install hint); **DSH 0.2.2 itself requires Node >=24.9.0** — its own `engines.node` is authoritative |
+| Plugin | `@luweiyabo/dsh-whale-pet` 0.3.x (npm `latest` wins; `dsh plugin ... add` installs the newest release) |
+| DeepSeek Harness | `^0.1.0-rc.6 \|\| ^0.1.2-rc.1 \|\| ^0.2.0-rc.2 \|\| ^0.2.2-rc.1 \|\| ^0.3.0-rc.1` (`engines.dsh` in `package.json`; DSH checks this field for compatibility; verified on the 0.3.0-rc.1 Web profile) |
+| Node.js | `^22.19.0 \|\| >=24.0.0` (the plugin's `engines.node` is only an npm install hint); **DSH 0.3.0 itself requires Node 24.22.3+ in the 24.x line, or 26.13.1+** — its own `engines.node` is authoritative |
 | pnpm | Available on the command line; `dsh plugin` delegates package management to pnpm |
 
 ### Install from npm
@@ -258,7 +258,7 @@ Common environment variables:
 | `DSH_HOME` | Overrides the DSH data directory |
 | `DEEPSEEK_API_KEY` | One credential source for DeepSeek wallet balance queries |
 | `MOONSHOT_API_KEY` | One credential source for Moonshot wallet balance queries |
-| `STEPFUN_API_KEY` | StepFun wallet balance credential (only reachable through a hand-written custom route; DSH 0.2.2 has no built-in StepFun route) |
+| `STEPFUN_API_KEY` | StepFun wallet balance credential (only reachable through a hand-written custom route; DSH has no built-in StepFun route) |
 | `CODEX_HOME` | Codex local session-log directory (used for plan quota); defaults to `~/.codex` |
 | `ZAI_API_KEY` | One credential source for z.ai (GLM Coding international) quota queries |
 | `ZAI_CODING_CN_API_KEY` | One credential source for GLM Coding CN (Zhipu) quota queries |
