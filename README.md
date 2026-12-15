@@ -14,7 +14,7 @@
 [![DeepSeek Harness](https://img.shields.io/badge/DeepSeek_Harness-Web-2f81f7?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness)
 [![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
 
-[English](https://github.com/luweiyabo/dsh-whale-pet/blob/main/README_EN.md) · [预览](#功能预览) · [安装](#安装) · [使用](#如何使用) · [功能](#功能说明) · [动作](#动作展示) · [配置](#配置与数据) · [问题反馈](https://github.com/luweiyabo/dsh-whale-pet/issues)
+[English](https://github.com/luweiyabo/dsh-whale-pet/blob/main/README_EN.md) · [预览](#功能预览) · [社区项目](#社区项目) · [安装](#安装) · [使用](#如何使用) · [功能](#功能说明) · [动作](#动作展示) · [配置](#配置与数据) · [问题反馈](https://github.com/luweiyabo/dsh-whale-pet/issues)
 
 </div>
 
@@ -489,6 +489,12 @@ MP4（H.264）没有透明通道，宠物会显示成黑色方块；请改用带
 插件用 `localStorage` 心跳做单实例：只有持有心跳的标签渲染宠物，其它标签待命（设置卡仍可用）。关闭或刷新主标签后，另一个标签会在几秒内自动接替。浏览器禁用 `localStorage`（如部分隐私模式）时无法协调：每个标签都会显示宠物，也不会有主从接替。
 
 </details>
+
+## 社区项目
+
+以下项目由社区成员独立维护，不是 dsh-whale-pet 主仓库的一部分，也不由主仓库维护；它们不是 DeepSeek 官方项目，也不是本项目的官方桌面端。收录仅为方便发现，不代表审核或背书；主仓不保证其兼容性、安全性或持续维护，请自行评估风险，问题请到[对应项目仓库](https://github.com/78percent/dsh-whale-pet-desktop/issues)反馈。
+
+- [dsh-whale-pet-desktop](https://github.com/78percent/dsh-whale-pet-desktop) — 基于本项目的独立 Windows x64 桌面版（Electron，社区预览版），由 [@78percent](https://github.com/78percent) 独立维护，与 README 安装说明中的 DSH Desktop 无关。可在不打开 DSH 时常驻桌面，并接入 Codex、Claude Code 与 DeepSeek Harness（DSH 来源需额外安装桥接插件并保持本机 DSH 页面连接）。
 
 ## 资源来源与许可
 

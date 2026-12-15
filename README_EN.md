@@ -14,7 +14,7 @@ Bring the whale pet into DeepSeek Harness: react to agent activity, respond to i
 [![DeepSeek Harness](https://img.shields.io/badge/DeepSeek_Harness-Web-2f81f7?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness)
 [![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
 
-[中文](https://github.com/luweiyabo/dsh-whale-pet/blob/main/README.md) · [Preview](#preview) · [Install](#installation) · [Usage](#usage) · [Features](#features) · [Development](#development) · [Issues](https://github.com/luweiyabo/dsh-whale-pet/issues)
+[中文](https://github.com/luweiyabo/dsh-whale-pet/blob/main/README.md) · [Preview](#preview) · [Community projects](#community-projects) · [Install](#installation) · [Usage](#usage) · [Features](#features) · [Development](#development) · [Issues](https://github.com/luweiyabo/dsh-whale-pet/issues)
 
 </div>
 
@@ -319,6 +319,12 @@ The plugin keeps a single instance with a `localStorage` heartbeat: only the tab
 Safari (and every browser on iOS) runs on WebKit, which ignores the VP9 alpha channel and shows the video on a black box. When the plugin detects such an environment it uses a still frame extracted from each animation: the black box is gone, but only static poses remain. Use a Chromium-based browser or the desktop app for frame-by-frame animation. Not yet verified on real hardware: only UA detection, static-frame asset completeness, and the `image/webp` route have been tested.
 
 </details>
+
+## Community projects
+
+The following projects are independently maintained by community members. They are not part of, or maintained by, the dsh-whale-pet repository; they are not official DeepSeek projects and are not the official desktop app of this project. Links are provided for discovery only and do not imply review or endorsement; there is no warranty of compatibility, security, or ongoing maintenance. Please evaluate them at your own risk and report issues in the [project repository](https://github.com/78percent/dsh-whale-pet-desktop/issues).
+
+- [dsh-whale-pet-desktop](https://github.com/78percent/dsh-whale-pet-desktop) — standalone Windows x64 desktop build (Electron, community preview) based on this project, independently maintained by [@78percent](https://github.com/78percent), and unrelated to the DSH Desktop app described in the installation instructions. It can stay on the desktop without DSH and connects to Codex, Claude Code, and DeepSeek Harness (the DSH source requires an extra bridge plugin and a local DSH page connection).
 
 ## Asset sources and licensing
 
