@@ -1,0 +1,446 @@
+diff --git a/src/client/behavior-chain.js b/src/client/behavior-chain.js
+index 3f39dd4..81c3b66 100644
+--- a/src/client/behavior-chain.js
++++ b/src/client/behavior-chain.js
+@@ -11,10 +11,15 @@ export function createBehaviorChain(deps) {
+         DEFAULT_CONFIG,
+         FOLLOW_CHANCE,
+         IDLE,
++        INTENT,
+         MOVES,
+         TURN,
+         animEntry,
++        api,
+         cfgRef,
++        dragRef,
++        intentActionsRef,
++        intentRef,
+         localeNowRef,
+         pickFrom,
+         playNext,
+@@ -44,6 +49,20 @@ export function createBehaviorChain(deps) {
+     // 播完按概率选下一个；概率与动作池读设置配置，缺省用代码默认。
+     // 点击/拖拽打断的动画播完后先回待机（缓冲），待机播完再进随机链。
+     var pickNext = () => {
++        if (
++            api &&
++            api.desktopMode &&
++            intentRef &&
++            intentRef.current !== INTENT.IDLE &&
++            (!dragRef || !dragRef.current.active)
++        ) {
++            var desktopPool = (intentActionsRef && intentActionsRef.current) || [];
++            var desktopAnim = pickFrom(desktopPool);
++            if (desktopAnim) {
++                playNext(desktopAnim, false);
++                return;
++            }
++        }
+         var b = (cfgRef.current && cfgRef.current.behavior) || DEFAULT_CONFIG.behavior;
+         var acts = (cfgRef.current && cfgRef.current.pools && cfgRef.current.pools.acts) || ACTS;
+         var moves = (cfgRef.current && cfgRef.current.pools && cfgRef.current.pools.moves) || MOVES;
+diff --git a/src/client/interactions.js b/src/client/interactions.js
+index 9be4c00..b6c3ebc 100644
+--- a/src/client/interactions.js
++++ b/src/client/interactions.js
+@@ -13,6 +13,7 @@ export function useInteractions(deps) {
+         GREET_ANIM,
+         IDLE,
+         INERTIA_MIN_SPEED,
++        INTENT,
+         api,
+         balanceEnabled,
+         cfgRef,
+@@ -37,6 +38,7 @@ export function useInteractions(deps) {
+         halfW,
+         hideRef,
+         inertiaRef,
++        intentRef,
+         justDraggedRef,
+         lastClickAtRef,
+         layout,
+@@ -195,7 +197,7 @@ export function useInteractions(deps) {
+                 setPeek(edgeZoneHit(e.clientX, e.clientY, hideRef.current.edge));
+             }
+             // 回待机并循环（拖完先安静地呼吸，点击后再进行为链）
+-            playNext(IDLE, false);
++            playNext(IDLE, !!(api && api.desktopMode && intentRef && intentRef.current !== INTENT.IDLE));
+         }
+         // 没拖过：交给 handleClick
+     };
+@@ -232,6 +234,8 @@ export function useInteractions(deps) {
+             anim = pickFrom(zoneClicks.length ? zoneClicks : clicks) || IDLE; // 全悬空回落待机
+         }
+         playNext(anim, true);
++        // Desktop blank space remains click-through; target selection is explicit in its menu.
++        if (api && api.desktopMode) return;
+         // 切换选中态：选中后点击屏幕即可让宠物走过去
+         var next = !selected;
+         setSelected(next);
+@@ -252,6 +256,10 @@ export function useInteractions(deps) {
+         if (dragRef.current.active || dragRef.current.dragging) return; // 拖拽中不弹
+         e.preventDefault(); // 屏蔽浏览器默认菜单
+         e.stopPropagation();
++        if (api && api.desktopContextMenu) {
++            api.desktopContextMenu();
++            return;
++        }
+         // 钳制在视口内（菜单约 210×210：回家/刷新余额/设置/隐藏，近 2 分钟有提示时多一项）
+         var x = Math.min(e.clientX, window.innerWidth - 210);
+         var y = Math.min(e.clientY, window.innerHeight - 210);
+diff --git a/src/client/whale-pet.js b/src/client/whale-pet.js
+index 4358a06..7b0a5dd 100644
+--- a/src/client/whale-pet.js
++++ b/src/client/whale-pet.js
+@@ -167,6 +167,9 @@ export function createWhalePet(deps) {
+         useEffect(() => {
+             if (!store) return;
+             var un = store.subscribe((v) => {
++                // Native activity notifications can arrive in the same batch as settings.
++                // Publish the current configuration before an intent callback reads it.
++                if (api && api.desktopMode) cfgRef.current = v;
+                 setCfg(v);
+             });
+             store.load();
+@@ -906,10 +909,15 @@ export function createWhalePet(deps) {
+             DEFAULT_CONFIG,
+             FOLLOW_CHANCE,
+             IDLE,
++            INTENT,
+             MOVES,
+             TURN,
+             animEntry,
++            api,
+             cfgRef,
++            dragRef,
++            intentActionsRef,
++            intentRef,
+             localeNowRef,
+             pickFrom,
+             playNext,
+@@ -978,7 +986,8 @@ export function createWhalePet(deps) {
+         // 参数经 arbOptsRef 动态读取（设置自动保存即热生效，不重建事件流）。
+         useEffect(() => {
+             // 非主标签不订阅事件流：同一浏览器多标签会重复订阅、重复播放
+-            if (!api || !isLeader || (!api.events && !api.subscribeActivity)) return;
++            if (!api || !isLeader || (!api.events && !api.subscribeActivity && !api.desktopSubscribeIntent))
++                return;
+             var arbiter = createArbiter(arbOptsRef.current);
+             var onIntent = (intent) => {
+                 var prev = intentRef.current;
+@@ -1007,7 +1016,9 @@ export function createWhalePet(deps) {
+                 // 规则意图优先用规则自定义气泡文案
+                 if (intent !== INTENT.IDLE) {
+                     var cNow = cfgRef.current;
+-                    if (cNow && cNow.meter) {
++                    if (api.desktopStatusLabel) {
++                        showBubble(api.desktopStatusLabel());
++                    } else if (cNow && cNow.meter) {
+                         showMeterBubble();
+                     } else if (isRule && ruleDef && ruleDef.bubble) {
+                         showBubble(ruleDef.bubble);
+@@ -1019,6 +1030,12 @@ export function createWhalePet(deps) {
+                     }
+                 }
+                 if (intent === INTENT.IDLE || !pool.length) {
++                    if (api.desktopMode) {
++                        intentActionRef.current = null;
++                        if (prev !== INTENT.IDLE && !dragRef.current.active && !hideRef.current.active)
++                            pickNext();
++                        return;
++                    }
+                     // 意图消退（或该意图池被清空）：仅从非 IDLE 回落时收尾。
+                     // 已完成的一次性意图动作已经进入自主链，不应再次切换；
+                     // 尚未完成则让当前视频自然播完。
+@@ -1056,113 +1073,119 @@ export function createWhalePet(deps) {
+                     return;
+                 }
+                 intentActionRef.current = { intent: intent, anim: nextAnim, completed: false };
+-                playNext(nextAnim, intentActionIsOnce(intent)); // 所有事件意图每次只完整播放一个动作
++                playNext(nextAnim, api.desktopMode ? false : intentActionIsOnce(intent)); // 所有事件意图每次只完整播放一个动作
+             };
+             var unsub = arbiter.subscribe(onIntent);
+             // 初始同步一次当前意图（让 intentRef 就位）
+             unsub && onIntent(INTENT.IDLE);
+-            var stop = startActivitySensor(api, (state) => arbiter.update(state.active), {
+-                scope: cfgRef.current?.scope,
+-                // 子代理（subagent）会话只喂宠物动作：完成/失败/审批都不提示
+-                isSubagentSession: (sessionId) => {
+-                    try {
+-                        return !!(
+-                            api &&
+-                            typeof api.isSubagentSession === 'function' &&
+-                            api.isSubagentSession(sessionId)
+-                        );
+-                    } catch (e) {
+-                        return false;
+-                    }
+-                },
+-                errorHoldMs: () => arbOptsRef.current.errorHoldMs,
+-                // 触发规则：读取器模式（cfgRef 动态读，设置自动保存即热生效）
+-                rules: () => (cfgRef.current && cfgRef.current.rules) || [],
+-                onRuleFired: ruleRuntime ? (id, at) => ruleRuntime.notify(id, at) : null,
+-                // 当前真实模型上下文变化时切换计费服务商并刷新（与启动预取共用 adoptModel）
+-                onModel: (context, sessionId) => {
+-                    if (currentSessionRef.current && sessionId && sessionId !== currentSessionRef.current)
+-                        return;
+-                    var route = context && typeof context.provider === 'string' ? context.provider : '';
+-                    var model = context && typeof context.model === 'string' ? context.model : '';
+-                    if (!route) return;
+-                    adoptModel(route, model);
+-                },
+-                // 用量：累积进该会话的回合统计（供"本轮统计"与完成提示），
+-                // 同时节流刷新官方余额（余额只跟当前会话）。
+-                onUsage: (usage, sessionId, meta) => {
+-                    var st = statsOf(sessionId);
+-                    var usageTurn = meta && Number(meta.turn) > 0 ? Math.round(Number(meta.turn)) : 0;
+-                    if (usageTurn && st.turn !== usageTurn) resetTurnStats(st, usageTurn, 0);
+-                    st.usage = addUsage(st.usage, usage);
+-                    saveTurnStats(sessionId, st);
+-                    var cUsage = cfgRef.current;
+-                    if (
+-                        cUsage &&
+-                        (cUsage.meter || (cUsage.balance && cUsage.balance.alert)) &&
+-                        sessionId === currentSessionRef.current
+-                    ) {
+-                        refreshBalance();
+-                    }
+-                },
+-                // 回合边界：开始重置该会话统计，结束定格并派发完成/失败提示
+-                onTurn: (info) => {
+-                    if (info.phase === 'end') scheduleTurnBalanceRefresh(info.sessionId);
+-                    var st = statsOf(info.sessionId);
+-                    if (info.phase === 'start') {
+-                        resetTurnStats(st, info.turn, info.at);
+-                        saveTurnStats(info.sessionId, st);
+-                        return;
+-                    }
+-                    st.endedAt = info.at;
+-                    if (Number(info.turn) > 0) st.turn = Math.round(Number(info.turn));
+-                    var summary = summarizeTurn(st);
+-                    st.last = summary;
+-                    // 回合已结束：删除未结束回合的持久化记录（否则每个会话永久留一个 key）
+-                    clearTurnStats(info.sessionId);
+-                    var cls = classifyTurnEnd(info.reason);
+-                    if (cls) {
+-                        enqueueNotify({
+-                            kind: cls.kind,
+-                            sessionId: info.sessionId,
+-                            seq: info.seq,
+-                            summary: summary,
+-                            limit: cls.limit,
+-                            message: cls.message,
+-                        });
+-                    }
+-                },
+-                // 模型步数（回合统计的"步数"；一次 step/start = 一步）
+-                onStep: (sessionId, meta) => {
+-                    var st = statsOf(sessionId);
+-                    var stepTurn = meta && Number(meta.turn) > 0 ? Math.round(Number(meta.turn)) : 0;
+-                    if (stepTurn && st.turn !== stepTurn) resetTurnStats(st, stepTurn, 0);
+-                    st.steps = (st.steps || 0) + 1;
+-                    saveTurnStats(sessionId, st);
+-                },
+-                // 审批/问答：等待确认提示；已处理则撤掉对应卡片
+-                onNotify: (frame) => {
+-                    if (!frame || frame.snapshot) return;
+-                    var ev = frame.type === 'session/event' ? frame.event || {} : frame;
+-                    if (ev.type === 'approval/requested' || ev.type === 'question/requested') {
+-                        enqueueNotify({ kind: 'waiting', sessionId: frame.sessionId, seq: ev.seq });
+-                    } else if (ev.type === 'approval/resolved' || ev.type === 'question/resolved') {
+-                        waitingNotifyRef.current.delete(frame.sessionId);
+-                        // 待确认气泡常驻：处理完自动撤掉
+-                        setBubble((b) => (b && b.sticky && b.sessionId === frame.sessionId ? null : b));
+-                    }
+-                },
+-                // 通知感知与「感知范围」解耦：后台会话完成时也要收到事件
+-                watchAllRunning: notifyActive,
+-                // 多会话感知范围：scope=current 时只接受当前会话的帧（无当前会话则不过滤）
+-                filter: (frame) => {
+-                    var c = cfgRef.current;
+-                    if (!c || c.scope !== 'current') return true;
+-                    var cur = currentSessionRef.current;
+-                    if (!cur) return true;
+-                    return frame.sessionId === undefined || frame.sessionId === cur;
+-                },
+-            });
++            var stop = api.desktopSubscribeIntent
++                ? api.desktopSubscribeIntent(onIntent)
++                : startActivitySensor(api, (state) => arbiter.update(state.active), {
++                      scope: cfgRef.current?.scope,
++                      // 子代理（subagent）会话只喂宠物动作：完成/失败/审批都不提示
++                      isSubagentSession: (sessionId) => {
++                          try {
++                              return !!(
++                                  api &&
++                                  typeof api.isSubagentSession === 'function' &&
++                                  api.isSubagentSession(sessionId)
++                              );
++                          } catch (e) {
++                              return false;
++                          }
++                      },
++                      errorHoldMs: () => arbOptsRef.current.errorHoldMs,
++                      // 触发规则：读取器模式（cfgRef 动态读，设置自动保存即热生效）
++                      rules: () => (cfgRef.current && cfgRef.current.rules) || [],
++                      onRuleFired: ruleRuntime ? (id, at) => ruleRuntime.notify(id, at) : null,
++                      // 当前真实模型上下文变化时切换计费服务商并刷新（与启动预取共用 adoptModel）
++                      onModel: (context, sessionId) => {
++                          if (
++                              currentSessionRef.current &&
++                              sessionId &&
++                              sessionId !== currentSessionRef.current
++                          )
++                              return;
++                          var route = context && typeof context.provider === 'string' ? context.provider : '';
++                          var model = context && typeof context.model === 'string' ? context.model : '';
++                          if (!route) return;
++                          adoptModel(route, model);
++                      },
++                      // 用量：累积进该会话的回合统计（供"本轮统计"与完成提示），
++                      // 同时节流刷新官方余额（余额只跟当前会话）。
++                      onUsage: (usage, sessionId, meta) => {
++                          var st = statsOf(sessionId);
++                          var usageTurn = meta && Number(meta.turn) > 0 ? Math.round(Number(meta.turn)) : 0;
++                          if (usageTurn && st.turn !== usageTurn) resetTurnStats(st, usageTurn, 0);
++                          st.usage = addUsage(st.usage, usage);
++                          saveTurnStats(sessionId, st);
++                          var cUsage = cfgRef.current;
++                          if (
++                              cUsage &&
++                              (cUsage.meter || (cUsage.balance && cUsage.balance.alert)) &&
++                              sessionId === currentSessionRef.current
++                          ) {
++                              refreshBalance();
++                          }
++                      },
++                      // 回合边界：开始重置该会话统计，结束定格并派发完成/失败提示
++                      onTurn: (info) => {
++                          if (info.phase === 'end') scheduleTurnBalanceRefresh(info.sessionId);
++                          var st = statsOf(info.sessionId);
++                          if (info.phase === 'start') {
++                              resetTurnStats(st, info.turn, info.at);
++                              saveTurnStats(info.sessionId, st);
++                              return;
++                          }
++                          st.endedAt = info.at;
++                          if (Number(info.turn) > 0) st.turn = Math.round(Number(info.turn));
++                          var summary = summarizeTurn(st);
++                          st.last = summary;
++                          // 回合已结束：删除未结束回合的持久化记录（否则每个会话永久留一个 key）
++                          clearTurnStats(info.sessionId);
++                          var cls = classifyTurnEnd(info.reason);
++                          if (cls) {
++                              enqueueNotify({
++                                  kind: cls.kind,
++                                  sessionId: info.sessionId,
++                                  seq: info.seq,
++                                  summary: summary,
++                                  limit: cls.limit,
++                                  message: cls.message,
++                              });
++                          }
++                      },
++                      // 模型步数（回合统计的"步数"；一次 step/start = 一步）
++                      onStep: (sessionId, meta) => {
++                          var st = statsOf(sessionId);
++                          var stepTurn = meta && Number(meta.turn) > 0 ? Math.round(Number(meta.turn)) : 0;
++                          if (stepTurn && st.turn !== stepTurn) resetTurnStats(st, stepTurn, 0);
++                          st.steps = (st.steps || 0) + 1;
++                          saveTurnStats(sessionId, st);
++                      },
++                      // 审批/问答：等待确认提示；已处理则撤掉对应卡片
++                      onNotify: (frame) => {
++                          if (!frame || frame.snapshot) return;
++                          var ev = frame.type === 'session/event' ? frame.event || {} : frame;
++                          if (ev.type === 'approval/requested' || ev.type === 'question/requested') {
++                              enqueueNotify({ kind: 'waiting', sessionId: frame.sessionId, seq: ev.seq });
++                          } else if (ev.type === 'approval/resolved' || ev.type === 'question/resolved') {
++                              waitingNotifyRef.current.delete(frame.sessionId);
++                              // 待确认气泡常驻：处理完自动撤掉
++                              setBubble((b) => (b && b.sticky && b.sessionId === frame.sessionId ? null : b));
++                          }
++                      },
++                      // 通知感知与「感知范围」解耦：后台会话完成时也要收到事件
++                      watchAllRunning: notifyActive,
++                      // 多会话感知范围：scope=current 时只接受当前会话的帧（无当前会话则不过滤）
++                      filter: (frame) => {
++                          var c = cfgRef.current;
++                          if (!c || c.scope !== 'current') return true;
++                          var cur = currentSessionRef.current;
++                          if (!cur) return true;
++                          return frame.sessionId === undefined || frame.sessionId === cur;
++                      },
++                  });
+             return () => {
+                 stop();
+                 unsub();
+@@ -1394,10 +1417,18 @@ export function createWhalePet(deps) {
+                 )
+                     return;
+                 if (moveToRef.current) moveToRef.current(e.clientX, e.clientY);
++                if (api && api.desktopMode) setSelected(false);
++            };
++            var onEscape = (e) => {
++                if (e.key === 'Escape') setSelected(false);
+             };
+             window.addEventListener('click', onClick);
+-            return () => window.removeEventListener('click', onClick);
+-        }, [selected]);
++            window.addEventListener('keydown', onEscape);
++            return () => {
++                window.removeEventListener('click', onClick);
++                window.removeEventListener('keydown', onEscape);
++            };
++        }, [selected, api]);
+ 
+         // ---- 位移/惯性在 motion-runtime.js ----
+         var motionRuntime = useMotionRuntime({
+@@ -1507,6 +1538,7 @@ export function createWhalePet(deps) {
+             GREET_ANIM,
+             IDLE,
+             INERTIA_MIN_SPEED,
++            INTENT,
+             api,
+             balanceEnabled,
+             cfgRef,
+@@ -1531,6 +1563,7 @@ export function createWhalePet(deps) {
+             halfW,
+             hideRef,
+             inertiaRef,
++            intentRef,
+             justDraggedRef,
+             lastClickAtRef,
+             layout,
+@@ -1571,6 +1604,31 @@ export function createWhalePet(deps) {
+             menuOpenSettings,
+         } = interactions;
+ 
++        // Native desktop commands keep the browser plugin's default behavior unchanged.
++        useEffect(() => {
++            if (!api || !api.desktopCommands) return;
++            return api.desktopCommands((command) => {
++                if (command.type === 'home') menuGoHome();
++                if (command.type === 'preview' && animEntry(command.id)) playNext(command.id, true);
++                if (command.type === 'target') {
++                    setSelected(true);
++                    showBubble('点击目的地 · Esc 取消');
++                }
++                if (command.type === 'deselect') {
++                    setSelected(false);
++                }
++                if (command.type === 'position') {
++                    stopDrive();
++                    stopInertia();
++                    setSliding(false);
++                    setSelected(false);
++                    setHide({ active: false, edge: null });
++                    setPeek(false);
++                    setCustomPos({ rx: command.x / command.width, ry: command.y / command.height });
++                }
++            });
++        }, [api]);
++
+         // ============================================================================
+         // 渲染
+         // ============================================================================
