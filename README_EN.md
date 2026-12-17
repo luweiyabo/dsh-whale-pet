@@ -322,9 +322,9 @@ Safari (and every browser on iOS) runs on WebKit, which ignores the VP9 alpha ch
 
 ## Community projects
 
-The following projects are independently maintained by community members. They are not part of, or maintained by, the dsh-whale-pet repository; they are not official DeepSeek projects and are not the official desktop app of this project. Links are provided for discovery only and do not imply review or endorsement; there is no warranty of compatibility, security, or ongoing maintenance. Please evaluate them at your own risk and report issues in the [project repository](https://github.com/78percent/dsh-whale-pet-desktop/issues).
+The Windows desktop code is now part of this repository under [`desktop/`](desktop/README.md) and is primarily maintained by community member [@78percent](https://github.com/78percent); Windows builds and releases remain in the [desktop repository](https://github.com/78percent/dsh-whale-pet-desktop). It is not an official DeepSeek project and is not the official desktop app of this project. The main repository makes no warranty regarding release artifacts, compatibility, security, or ongoing maintenance. Please evaluate it at your own risk and report issues in the [project repository](https://github.com/78percent/dsh-whale-pet-desktop/issues).
 
-- [dsh-whale-pet-desktop](https://github.com/78percent/dsh-whale-pet-desktop) — standalone Windows x64 desktop build (Electron, community preview) based on this project, independently maintained by [@78percent](https://github.com/78percent), and unrelated to the DSH Desktop app described in the installation instructions. It can stay on the desktop without DSH and connects to Codex, Claude Code, and DeepSeek Harness (the DSH source requires an extra bridge plugin and a local DSH page connection).
+- [dsh-whale-pet-desktop](https://github.com/78percent/dsh-whale-pet-desktop) — Windows x64 desktop build (Electron, community preview) based on this project, and unrelated to the DSH Desktop app described in the installation instructions. It can stay on the desktop without DSH and connects to Codex, Claude Code, and DeepSeek Harness (the DSH source requires an extra bridge plugin and a local DSH page connection).
 
 ## Asset sources and licensing
 

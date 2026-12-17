@@ -492,9 +492,9 @@ MP4（H.264）没有透明通道，宠物会显示成黑色方块；请改用带
 
 ## 社区项目
 
-以下项目由社区成员独立维护，不是 dsh-whale-pet 主仓库的一部分，也不由主仓库维护；它们不是 DeepSeek 官方项目，也不是本项目的官方桌面端。收录仅为方便发现，不代表审核或背书；主仓不保证其兼容性、安全性或持续维护，请自行评估风险，问题请到[对应项目仓库](https://github.com/78percent/dsh-whale-pet-desktop/issues)反馈。
+以下桌面项目的代码已并入本仓库的 [`desktop/`](desktop/README.md)，由社区成员 [@78percent](https://github.com/78percent) 主导维护；Windows 构建与发布仍在其[桌面仓库](https://github.com/78percent/dsh-whale-pet-desktop)进行。它不是 DeepSeek 官方项目，也不是本项目的官方桌面端；主仓不对其发布物作兼容性、安全性或持续维护承诺，请自行评估风险。问题请到[对应项目仓库](https://github.com/78percent/dsh-whale-pet-desktop/issues)反馈。
 
-- [dsh-whale-pet-desktop](https://github.com/78percent/dsh-whale-pet-desktop) — 基于本项目的独立 Windows x64 桌面版（Electron，社区预览版），由 [@78percent](https://github.com/78percent) 独立维护，与 README 安装说明中的 DSH Desktop 无关。可在不打开 DSH 时常驻桌面，并接入 Codex、Claude Code 与 DeepSeek Harness（DSH 来源需额外安装桥接插件并保持本机 DSH 页面连接）。
+- [dsh-whale-pet-desktop](https://github.com/78percent/dsh-whale-pet-desktop) — 基于本项目的 Windows x64 桌面版（Electron，社区预览版），与 README 安装说明中的 DSH Desktop 无关。可在不打开 DSH 时常驻桌面，并接入 Codex、Claude Code 与 DeepSeek Harness（DSH 来源需额外安装桥接插件并保持本机 DSH 页面连接）。
 
 ## 资源来源与许可
 
