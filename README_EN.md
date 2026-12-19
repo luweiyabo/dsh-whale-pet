@@ -49,7 +49,7 @@ The package includes **95 transparent 640×360 WebM animations**, an interface i
   </tr>
 </table>
 
-See the [complete gallery of all 95 actions](https://github.com/luweiyabo/dsh-whale-pet/blob/main/README.md#动作展示).
+Browse the [complete gallery of all 95 actions](https://github.com/luweiyabo/dsh-whale-pet/blob/main/README.md#动作展示).
 
 ## Installation
 
@@ -224,7 +224,7 @@ Notify when a turn finishes, fails, or waits for approval/answer: a bubble and r
 
 ## Action configuration
 
-See the [complete gallery of all 95 actions](https://github.com/luweiyabo/dsh-whale-pet/blob/main/README.md#动作展示). The selector follows the Harness language and supports search by category, English ID, or name; built-in and custom actions can join action pools, bind to intents, or feed rules.
+Browse the [complete gallery of all 95 actions](https://github.com/luweiyabo/dsh-whale-pet/blob/main/README.md#动作展示). The selector follows the Harness language and supports search by category, English ID, or name; built-in and custom actions can join action pools, bind to intents, or feed rules.
 
 ## Custom actions
 
