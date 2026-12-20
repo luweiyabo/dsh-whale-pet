@@ -6,6 +6,11 @@
  * - 宿主/设置服务、动画目录、配置合并等通过 createUi(deps) 注入，便于单独测试；
  * - DSH 的 React 只能由宿主提供，所以 h / hooks 也从 deps 传入，不在这里 import React。
  */
+/** 保存失败时附加的本地化详情键：不把宿主/传输层的原始英文报错拼进界面。 */
+export function saveErrorDetailKey(error) {
+    return error && error.code === 'settings/timeout' ? 'saveTimeout' : 'saveHostError';
+}
+
 export function createUi(deps) {
     var {
         react,
@@ -817,7 +822,11 @@ export function createUi(deps) {
         // 后续所有保存永久排队在"正在保存"。
         var withTimeout = (promise, ms) =>
             new Promise((resolve, reject) => {
-                var timer = setTimeout(() => reject(new Error('settings save timeout')), ms);
+                var timer = setTimeout(() => {
+                    var error = new Error('settings save timeout');
+                    error.code = 'settings/timeout';
+                    reject(error);
+                }, ms);
                 promise.then(
                     (value) => {
                         clearTimeout(timer);
@@ -893,7 +902,7 @@ export function createUi(deps) {
             };
             run(nextDraft, false)
                 .catch((err) => {
-                    setError({ key: 'saveFailed', detail: (err && err.message) || '?' });
+                    setError({ key: 'saveFailed', detailKey: saveErrorDetailKey(err) });
                     scheduleRetry();
                 })
                 .finally(finishSave);
@@ -945,7 +954,9 @@ export function createUi(deps) {
         var unsaved =
             !!draft && savedKeyRef.current !== null && savedKeyRef.current !== JSON.stringify(draft);
         // 错误状态只保存翻译键：切换语言后错误文案也要跟着变，而不是停在旧语言。
-        var errorText = error ? t(error.key) + (error.detail || '') : null;
+        var errorText = error
+            ? t(error.key) + (error.detailKey ? t(error.detailKey) : error.detail || '')
+            : null;
         var loading = loadPhase !== 'ready';
         return h(SettingsForm, {
             draft: draft || mergeConfig(null),

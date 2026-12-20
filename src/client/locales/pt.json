@@ -264,6 +264,8 @@
         "settingsUnavailable": "Serviço de configurações indisponível",
         "loadFailed": "Falha ao ler as configurações",
         "saveFailed": "Falha ao salvar: ",
+        "saveTimeout": "Tempo esgotado ao salvar; tente novamente",
+        "saveHostError": "Não foi possível atualizar as configurações do host",
         "menuStats": "Este turno",
         "menuRefreshBalance": "Atualizar saldo",
         "statTurn": "Este turno",

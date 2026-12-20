@@ -264,6 +264,8 @@
         "settingsUnavailable": "設定サービスを利用できません",
         "loadFailed": "設定を読み込めませんでした",
         "saveFailed": "保存に失敗しました：",
+        "saveTimeout": "保存がタイムアウトしました。もう一度お試しください",
+        "saveHostError": "ホストの設定を更新できませんでした",
         "menuStats": "今回のターン",
         "menuRefreshBalance": "残高を更新",
         "statTurn": "今回",

@@ -273,6 +273,8 @@
         "settingsUnavailable": "设置服务不可用",
         "loadFailed": "无法读取设置",
         "saveFailed": "保存失败：",
+        "saveTimeout": "保存超时，请重试",
+        "saveHostError": "宿主设置写入失败",
         "menuStats": "本轮统计",
         "menuRefreshBalance": "刷新余额",
         "statTurn": "本轮",

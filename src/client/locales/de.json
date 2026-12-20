@@ -264,6 +264,8 @@
         "settingsUnavailable": "Einstellungsdienst nicht verfügbar",
         "loadFailed": "Einstellungen konnten nicht gelesen werden",
         "saveFailed": "Speichern fehlgeschlagen: ",
+        "saveTimeout": "Speichern hat zu lange gedauert; bitte erneut versuchen",
+        "saveHostError": "Host-Einstellungen konnten nicht gespeichert werden",
         "menuStats": "Dieser Turn",
         "menuRefreshBalance": "Guthaben aktualisieren",
         "statTurn": "Dieser Turn",

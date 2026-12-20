@@ -264,6 +264,8 @@
         "settingsUnavailable": "Servicio de ajustes no disponible",
         "loadFailed": "No se pudieron leer los ajustes",
         "saveFailed": "Error al guardar: ",
+        "saveTimeout": "Se agotó el tiempo al guardar; inténtalo de nuevo",
+        "saveHostError": "No se pudo actualizar la configuración del host",
         "menuStats": "Este turno",
         "menuRefreshBalance": "Actualizar saldo",
         "statTurn": "Este turno",

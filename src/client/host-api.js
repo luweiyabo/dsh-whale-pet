@@ -117,7 +117,11 @@ function remoteSettingsAdapter(getSettings, timeoutMs) {
             }),
         update: (args, _signal) =>
             waitForSettings(getSettings, waitMs).then((svc) => {
-                if (!svc) throw new Error('Host settings not ready');
+                if (!svc) {
+                    const error = new Error('Host settings not ready');
+                    error.code = 'SETTINGS_NOT_READY';
+                    throw error;
+                }
                 // host 侧签名 update(ns, patch, expectedRevision) 是严格元数校验，必须显式补足 3 个实参。
                 return svc.update(args.ns, args.patch, args.expectedRevision).then((r) => {
                     if (!r || r.ok !== true) {
@@ -161,7 +165,9 @@ export function resolveHostApi(connection, services = {}) {
         call = async (endpoint, payload, signal) => {
             const result = await connection.rpc.call('/api', endpoint, { args: payload }, signal);
             if (!result?.ok) {
-                throw new Error(result?.error?.message || 'Host request failed');
+                const error = new Error(result?.error?.message || 'Host request failed');
+                error.code = result?.error?.code || result?.error?.name || 'HOST_REQUEST_FAILED';
+                throw error;
             }
             return { result };
         };

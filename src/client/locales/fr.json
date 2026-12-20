@@ -264,6 +264,8 @@
         "settingsUnavailable": "Service de réglages indisponible",
         "loadFailed": "Impossible de lire les réglages",
         "saveFailed": "Échec de l’enregistrement : ",
+        "saveTimeout": "Le délai d’enregistrement est dépassé ; réessayez",
+        "saveHostError": "Impossible de mettre à jour les réglages de l’hôte",
         "menuStats": "Ce tour",
         "menuRefreshBalance": "Rafraîchir le solde",
         "statTurn": "Ce tour",

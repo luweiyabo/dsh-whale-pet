@@ -486,3 +486,39 @@ test('settings.update 失败时保留宿主错误码，供调用方区分并发�
         (error) => error.code === 'settings/conflict'
     );
 });
+
+test('settings.update 在设置服务未就绪或宿主无错误码时返回稳定错误码', async () => {
+    const notReady = resolveHostApi(
+        {},
+        { modern: true, settingsTimeoutMs: 20, getSettings: () => undefined }
+    );
+    await assert.rejects(
+        notReady.settings.update({ ns: 'whale-pet', patch: {}, expectedRevision: 1 }),
+        (error) => error.code === 'SETTINGS_NOT_READY'
+    );
+
+    const svc = {
+        describe: async () => ({ ok: true, value: { namespaces: [] } }),
+        update: async () => ({ ok: false, error: {} }),
+    };
+    const fallback = resolveHostApi({}, { modern: true, getSettings: () => svc });
+    await assert.rejects(
+        fallback.settings.update({ ns: 'whale-pet', patch: {}, expectedRevision: 1 }),
+        (error) => error.code === 'SETTINGS_UPDATE_FAILED' && error.message === 'Host settings update failed'
+    );
+});
+
+test('0.1.x RPC 失败时保留宿主错误码', async () => {
+    const connection = {
+        rpc: {
+            async call() {
+                return { ok: false, error: { code: 'settings/conflict', message: 'conflict' } };
+            },
+        },
+    };
+    const api = resolveHostApi(connection, {});
+    await assert.rejects(
+        api.settings.update({ ns: 'whale-pet', patch: {}, expectedRevision: 1 }),
+        (error) => error.code === 'settings/conflict' && error.message === 'conflict'
+    );
+});

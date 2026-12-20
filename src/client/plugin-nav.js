@@ -8,6 +8,22 @@
  */
 export const PACKAGE_NAME = '@luweiyabo/dsh-whale-pet';
 
+// DSH 插件管理器的行按钮文案随语言变化。覆盖内置 8 种语言（de 的“Siehe”和 ru 的
+// “Посмотреть”是 DSH 0.3.0 的实际写法），并保留旧版措辞以兼容旧宿主。
+export const PLUGIN_ROW_OPEN_LABEL = /(查看|View|Ver|Voir|Siehe|Посмотреть|表示|Ansehen|Открыть)/i;
+export const PLUGIN_ROW_CONFIGURE_LABEL =
+    /(配置|设置|Configure|Configurar|Configurer|Konfigurieren|Настроить|設定)/i;
+
+// 旧壳（0.1.x）设置弹窗里的“插件”导航入口文案（DSH 内置 8 种语言）。
+export const PLUGIN_PANEL_LABELS = Object.freeze([
+    '插件',
+    'Plugins',
+    'Complementos',
+    'Plug-ins',
+    'プラグイン',
+    'Плагины',
+]);
+
 // ---- 打开本插件的配置页：桌面端与网页端共用同一条链路 ----
 // 0.2.x 的配置页在「插件」主面板里本插件行上的「配置」按钮后面。宿主没有
 // 公开的"打开设置"方法，但提供两条官方导航（都要在点击时现取，桌面端
@@ -74,9 +90,6 @@ export function createPluginNavigator({ getService, showBubble, tPet }) {
     //   4) 全都失败才高亮本插件行 + 气泡提示。
     // 只点「查看 / 配置」动词的按钮：详情页头部还有「更新 / 卸载 / 启用」等
     // aria-label 同样含插件名的按钮（更新在行按钮之前），白名单避免误点更新流程。
-    var ROW_OPEN_LABEL = /(查看|View|Ver|Voir|Ansehen|Открыть|表示)/i;
-    var ROW_CONFIGURE_LABEL = /(配置|设置|Configure|Configurar|Configurer|Konfigurieren|Настроить|設定)/i;
-
     var findRowButton = () => {
         // 行标题随语言变化，包名保持不变：两者都匹配（宿主的行标题来自
         // 本插件的 locale/*.json，正常情况下与 tPet('title') 相同）。
@@ -99,9 +112,9 @@ export function createPluginNavigator({ getService, showBubble, tPet }) {
             }
             if (!matched) continue;
             // 「配置」优先（详情页），其次「查看」（列表页）；更新/卸载/开关一律不点
-            if (ROW_CONFIGURE_LABEL.test(label)) {
+            if (PLUGIN_ROW_CONFIGURE_LABEL.test(label)) {
                 if (!configureHit) configureHit = button;
-            } else if (ROW_OPEN_LABEL.test(label)) {
+            } else if (PLUGIN_ROW_OPEN_LABEL.test(label)) {
                 if (!openHit) openHit = button;
             }
         }
@@ -186,7 +199,7 @@ export function createPluginNavigator({ getService, showBubble, tPet }) {
                 if (petCard.scrollIntoView) petCard.scrollIntoView({ block: 'center' });
                 return;
             }
-            var pluginsNav = findControlByText(dialog, ['插件', 'Plugins'], false);
+            var pluginsNav = findControlByText(dialog, PLUGIN_PANEL_LABELS, false);
             if (pluginsNav && pluginsNav !== lastNavClick) {
                 lastNavClick = pluginsNav;
                 pluginsNav.click();

@@ -273,6 +273,8 @@
         "settingsUnavailable": "Settings service unavailable",
         "loadFailed": "Failed to read settings",
         "saveFailed": "Save failed: ",
+        "saveTimeout": "Saving timed out; try again",
+        "saveHostError": "Could not update host settings",
         "menuStats": "This turn",
         "menuRefreshBalance": "Refresh balance",
         "statTurn": "This turn",

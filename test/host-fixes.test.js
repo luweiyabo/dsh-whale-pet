@@ -203,6 +203,8 @@ test('一次额度请求内多处读取设置只 describe 一次', async () => {
         assert.equal(result.status, 200);
         assert.equal(result.body.provider, 'codex');
         assert.equal(result.body.status, 'unavailable');
+        assert.equal(result.body.errorCode, 'no-logs');
+        assert.equal('error' in result.body, false);
         assert.equal(
             describeCalls,
             1,

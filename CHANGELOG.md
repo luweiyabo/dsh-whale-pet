@@ -9,6 +9,11 @@
 - 套餐额度查询新增 MiniMax M Plan（国际 / 国内，5h / 周）与小米 MiMo Token Plan（CN / AMS / SGP，计费周期积分，按周期区分月 / 年窗口）：只查各自官方端点，凭据优先取 DSH 凭据服务，其次读 `MINIMAX_API_KEY` / `MINIMAX_CN_API_KEY` / `XIAOMI_TOKEN_PLAN_*_API_KEY`；MiniMax 旧版 remaining/count 字段、顶层 `status_code` 错误格式与状态码 3（无此限制）兼容处理，1008（余额不足）映射为额度不足而非鉴权失败。`minimax` / `minimax-cn` 路由归为套餐，避免把订阅 key 当钱包探测；Kimi Coding、Qwen Token Plan、Copilot 等仍需 OAuth 或控制台 Cookie 的套餐暂不查询。
 - 测试补充 MiniMax / 小米额度解析、月 / 年周期识别、业务错误码映射、端点与凭据引用、来源分类回归。
 
+### 修复
+
+- 国际化：补齐德语（`Siehe`）/俄语（`Посмотреть`）插件管理“查看”按钮与旧壳“插件”面板的多语言匹配；设置保存失败详情改用本地化词条，不再拼接原始英文错误；宿主余额 / 额度接口只返回稳定 `errorCode`，不再携带固定中文 `error` 文案。
+- 测试补充插件导航多语言标签、保存失败详情词条与宿主 API 错误码回归。
+
 ## [0.3.0] - 2026-12-13
 
 ### 兼容

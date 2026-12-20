@@ -4,7 +4,6 @@ import { Readable } from 'node:stream';
 import { apply } from '../lib/index.js';
 import {
     balanceErrorCode,
-    balanceErrorMessage,
     classifyBalanceSource,
     planKindOf,
     proxyEnvPresence,
@@ -178,7 +177,6 @@ test('planKind 与错误码/代理变量只返回稳定摘要', () => {
     assert.equal(balanceErrorCode({ cause: { code: 'ECONNREFUSED' } }), 'network');
     assert.equal(balanceErrorCode({ cause: { code: 'CERT_HAS_EXPIRED' } }), 'tls');
     assert.equal(balanceErrorCode(new Error('x')), 'protocol');
-    assert.ok(balanceErrorMessage('timeout').includes('超时'));
     const env = {
         HTTPS_PROXY: 'http://user:secret@proxy:8080',
         http_proxy: '',
@@ -553,7 +551,7 @@ test('quota 路由错误与授权闸门：缺 key / 业务错误码 / 未授权�
                 assert.equal(result.body.provider, 'minimax');
                 assert.equal(result.body.providerLabel, 'MiniMax');
                 assert.equal(result.body.errorCode, 'missing-key');
-                assert.equal(result.body.error, 'MiniMax API key 未配置');
+                assert.equal('error' in result.body, false);
                 assert.deepEqual(result.body.windows, []);
                 assert.deepEqual(resolved, ['MINIMAX_API_KEY']);
                 assert.equal(fetchCalls, 0);
@@ -583,7 +581,7 @@ test('quota 路由错误与授权闸门：缺 key / 业务错误码 / 未授权�
                 assert.equal(result.body.ok, false);
                 assert.equal(result.body.status, 'error');
                 assert.equal(result.body.errorCode, 'quota');
-                assert.equal(result.body.error, 'MiniMax 额度不足');
+                assert.equal('error' in result.body, false);
                 assert.deepEqual(result.body.windows, []);
                 assert.deepEqual(quotaCalls, [
                     [
@@ -622,7 +620,7 @@ test('quota 路由错误与授权闸门：缺 key / 业务错误码 / 未授权�
                 assert.equal(result.body.provider, 'minimax-cn');
                 assert.equal(result.body.providerLabel, 'MiniMax CN');
                 assert.equal(result.body.errorCode, 'auth');
-                assert.equal(result.body.error, 'MiniMax CN 凭据被拒绝，请检查 API key 或重新登录');
+                assert.equal('error' in result.body, false);
                 assert.deepEqual(authCalls, [
                     ['https://api.minimax.cn/backend/account/token_plan/remains_percent', 'Bearer sk-cn'],
                 ]);
@@ -655,7 +653,7 @@ test('quota 路由错误与授权闸门：缺 key / 业务错误码 / 未授权�
                 assert.equal(result.body.status, 'consent-required');
                 assert.equal(result.body.provider, 'minimax');
                 assert.equal(result.body.providerLabel, 'MiniMax');
-                assert.equal(result.body.error, '额度查询未授权（需要在配置文件中允许使用 API key）');
+                assert.equal('error' in result.body, false);
                 assert.equal(resolveCalls, 0);
                 assert.equal(gateFetchCalls, 0);
             }
@@ -812,7 +810,7 @@ test('quota 路由：profile 自定义 baseURL 不向官方端点下发凭据', 
                 assert.equal(result.body.providerLabel, providerLabel);
                 assert.equal(result.body.route, route);
                 assert.equal(result.body.model, model);
-                assert.equal(result.body.error, '当前套餐没有可用的额度接口');
+                assert.equal('error' in result.body, false);
             }
             assert.equal(fetchCalls, 0);
             assert.equal(resolveCalls, 0);
