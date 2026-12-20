@@ -6,7 +6,7 @@ const enabled = Boolean(process.env.DSH_WEB_URL);
 async function enterApp(page) {
     // 预览版说明 / 首次使用 onboarding 会用 mask 挡住后台（元素变 inert）。
     // 不同版本弹窗顺序不同：循环处理“继续 / 关闭 / Esc”，直到 mask 消失。
-    for (let i = 0; i < 4; i += 1) {
+    for (let i = 0; i < 8; i += 1) {
         const cont = page.getByRole('button', { name: /继续|Continue/ }).first();
         if ((await cont.count()) > 0 && (await cont.isVisible())) {
             await cont.click().catch(() => {});
@@ -17,9 +17,11 @@ async function enterApp(page) {
             await close.click().catch(() => {});
             await page.waitForTimeout(500);
         }
+        const hasDialog = (await page.locator('[role="dialog"]:visible').count()) > 0;
+        const hasMask = (await page.locator('[class*="_mask"]:visible').count()) > 0;
+        if (!hasDialog && !hasMask) return;
         await page.keyboard.press('Escape').catch(() => {});
-        await page.waitForTimeout(600);
-        if ((await page.locator('._mask_1ytzq_18').count()) === 0) return;
+        await page.waitForTimeout(500);
     }
 }
 
@@ -30,6 +32,7 @@ test.describe('whale-pet 浏览器冒烟', () => {
         await page.setViewportSize({ width: 1400, height: 900 });
         await page.goto(process.env.DSH_WEB_URL);
         await expect(page.locator('.wp-root')).toBeVisible({ timeout: 20_000 });
+        await page.waitForTimeout(1000);
         await enterApp(page);
         await expect(page.locator('[inert]')).toHaveCount(0);
 
@@ -67,6 +70,7 @@ test.describe('whale-pet 浏览器冒烟', () => {
         await page.setViewportSize({ width: 1400, height: 900 });
         await page.goto(process.env.DSH_WEB_URL);
         await expect(page.locator('.wp-root')).toBeVisible({ timeout: 20_000 });
+        await page.waitForTimeout(1000);
         await enterApp(page);
         const amount = page.locator('.wp-balanceAmount').first();
         if ((await amount.count()) === 0) {

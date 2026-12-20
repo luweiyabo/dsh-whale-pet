@@ -66,7 +66,7 @@ test('余额配置默认值可被配置文件覆盖，设置页只保留提醒�
     assert.equal(base.balance.refreshMs, 60000);
     assert.equal(base.balance.turnRefresh, true);
     assert.deepEqual(base.balance.thresholds, { CNY: 5, USD: 1 });
-    assert.deepEqual(base.balance.quotaAlert, { weeklyPct: 5, monthlyPct: 5 });
+    assert.deepEqual(base.balance.quotaAlert, { weeklyPct: 5, monthlyPct: 5, yearlyPct: 5 });
 
     // 设置页不再提供输入框，但配置文件里的值必须继续生效。
     const merged = mergeConfig({
@@ -77,7 +77,7 @@ test('余额配置默认值可被配置文件覆盖，设置页只保留提醒�
             turnRefresh: false,
             timeoutMs: 15000,
             thresholds: { CNY: 8, USD: 2, EUR: 9 },
-            quotaAlert: { weeklyPct: 7, monthlyPct: 3 },
+            quotaAlert: { weeklyPct: 7, monthlyPct: 3, yearlyPct: 9 },
         },
     });
     assert.equal(merged.balance.alert, false);
@@ -86,7 +86,7 @@ test('余额配置默认值可被配置文件覆盖，设置页只保留提醒�
     assert.equal(merged.balance.turnRefresh, false);
     assert.equal(merged.balance.timeoutMs, 15000);
     assert.deepEqual(merged.balance.thresholds, { CNY: 8, USD: 2 });
-    assert.deepEqual(merged.balance.quotaAlert, { weeklyPct: 7, monthlyPct: 3 });
+    assert.deepEqual(merged.balance.quotaAlert, { weeklyPct: 7, monthlyPct: 3, yearlyPct: 9 });
 
     const bad = mergeConfig({
         balance: {
@@ -95,7 +95,7 @@ test('余额配置默认值可被配置文件覆盖，设置页只保留提醒�
             refreshMs: 12345,
             timeoutMs: 1,
             thresholds: 'nope',
-            quotaAlert: { weeklyPct: -1, monthlyPct: 101 },
+            quotaAlert: { weeklyPct: -1, monthlyPct: 101, yearlyPct: -2 },
         },
     });
     assert.equal(bad.balance.alert, true);
@@ -104,7 +104,7 @@ test('余额配置默认值可被配置文件覆盖，设置页只保留提醒�
     assert.equal(bad.balance.turnRefresh, true);
     assert.equal(bad.balance.timeoutMs, 12000);
     assert.deepEqual(bad.balance.thresholds, { CNY: 5, USD: 1 });
-    assert.deepEqual(bad.balance.quotaAlert, { weeklyPct: 5, monthlyPct: 5 });
+    assert.deepEqual(bad.balance.quotaAlert, { weeklyPct: 5, monthlyPct: 5, yearlyPct: 5 });
 });
 
 test('日历感知常开：旧配置里的关闭值在合并时归一为开启', () => {

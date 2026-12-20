@@ -77,6 +77,9 @@ export function useInteractions(deps) {
     // 无需再做坐标命中检查；命中层之外点击直达下层 UI。
     // 按下：只记录，不立即切动画
     var handlePointerDown = (e) => {
+        // 只处理主键/触摸；右键留给 contextmenu，否则 Linux Chromium 在 pointerup
+        // 之前就派发 contextmenu，会被 dragRef.active 误判为「拖拽中」而吞掉菜单。
+        if (e.button !== 0) return;
         e.currentTarget.classList.add('dragging'); // 拖拽中抓取光标
         stopDrive(); // 用户交互打断正在进行的移动
         fxStopTilt(); // 暂停倾斜跟随（拖拽期间由挤压拉伸接管 fx 层）

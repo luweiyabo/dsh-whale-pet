@@ -149,7 +149,7 @@ The project uses DSH's split host/client plugin architecture:
 
 - [`lib/index.js`](https://github.com/luweiyabo/dsh-whale-pet/blob/main/lib/index.js): host-side settings, static animations, custom actions, model API, and balance/quota API
 - [`lib/balance-source.js`](https://github.com/luweiyabo/dsh-whale-pet/blob/main/lib/balance-source.js): balance-source classification and error diagnostics (host-side pure functions)
-- [`lib/balance-quota.js`](https://github.com/luweiyabo/dsh-whale-pet/blob/main/lib/balance-quota.js): plan-quota queries for Codex / OpenCode Go / GLM Coding
+- [`lib/balance-quota.js`](https://github.com/luweiyabo/dsh-whale-pet/blob/main/lib/balance-quota.js): plan-quota queries for Codex / OpenCode Go / GLM Coding / MiniMax / Xiaomi MiMo Token Plan
 - [`lib/balance-providers.js`](https://github.com/luweiyabo/dsh-whale-pet/blob/main/lib/balance-providers.js), [`lib/deepseek-balance.js`](https://github.com/luweiyabo/dsh-whale-pet/blob/main/lib/deepseek-balance.js): wallet balance endpoints and response parsing
 - [`src/client/`](https://github.com/luweiyabo/dsh-whale-pet/tree/main/src/client): browser-side source
 - [`lib/client.js`](https://github.com/luweiyabo/dsh-whale-pet/blob/main/lib/client.js): generated browser bundle (do not edit by hand)
@@ -212,11 +212,11 @@ Drive any built-in or custom animation from event conditions: tool name, tool fa
 Turn on **Show balance** to see the balance, and **Balance alert** to be notified when the wallet or plan quota runs low.
 
 - **DeepSeek account** (signed in): uses the DSH account service; no API key.
-- **Plans/subscriptions** (Kimi Coding, GLM Coding, Codex, Copilot, etc.): shows "plan/subscription billing"; quota is handled below.
-- **Plan quota**: Codex reads local logs (5h/week); OpenCode Go and GLM Coding query official endpoints (5h/week/month and 5h/week). Bubbles show window percentages; details show bars and reset countdowns; no numbers are fabricated. Only official baseURLs are used; custom ones are unsupported.
+- **Plans/subscriptions** (Kimi Coding, GLM Coding, Codex, Copilot, MiniMax M Plan, Xiaomi MiMo Token Plan, etc.): shows "plan/subscription billing"; quota is handled below.
+- **Plan quota**: Codex reads local logs (5h/week); OpenCode Go, GLM Coding, MiniMax M Plan, and Xiaomi MiMo Token Plan query official endpoints (5h/week/month, 5h/week, 5h/week, and billing-cycle credits with monthly/yearly cycle detection respectively). Bubbles show window percentages; details show bars and reset countdowns; no numbers are fabricated. Only official baseURLs are used; custom ones are unsupported. Kimi Coding, Qwen Token Plan, Copilot, and others do not have quota queries yet and only show the plan billing status.
 - **API-key wallets** (DeepSeek / Moonshot): the key stays in the Host and is sent only to official balance endpoints; unknown routes are not guessed.
 
-Default thresholds are CNY 5 / USD 1; each crossing alerts once and resets after a top-up. Weekly/monthly quota alerts once at ≤5%; the 5h window never alerts. Alerts prefer system notifications and also keep the in-page bubble; when unavailable they fall back to a chime and title dot. Balance refreshes every 60 s by default, can be refreshed from the context menu, and refreshes after each turn. Proxy settings come from `HTTPS_PROXY` / `HTTP_PROXY` / `ALL_PROXY` at DSH launch; SOCKS is unsupported.
+Default thresholds are CNY 5 / USD 1; each crossing alerts once and resets after a top-up. Weekly/monthly/yearly quota alerts once at ≤5%; the 5h window never alerts. Alerts prefer system notifications and also keep the in-page bubble; when unavailable they fall back to a chime and title dot. Balance refreshes every 60 s by default, can be refreshed from the context menu, and refreshes after each turn. Proxy settings come from `HTTPS_PROXY` / `HTTP_PROXY` / `ALL_PROXY` at DSH launch; SOCKS is unsupported.
 
 ### Turn notifications
 
@@ -263,6 +263,11 @@ Common environment variables:
 | `ZAI_API_KEY` | One credential source for z.ai (GLM Coding international) quota queries |
 | `ZAI_CODING_CN_API_KEY` | One credential source for GLM Coding CN (Zhipu) quota queries |
 | `OPENCODE_API_KEY` | One credential source for OpenCode Go quota queries |
+| `MINIMAX_API_KEY` | One credential source for MiniMax M Plan (international) quota queries |
+| `MINIMAX_CN_API_KEY` | One credential source for MiniMax M Plan (China) quota queries |
+| `XIAOMI_TOKEN_PLAN_CN_API_KEY` | One credential source for Xiaomi MiMo Token Plan (CN) quota queries |
+| `XIAOMI_TOKEN_PLAN_AMS_API_KEY` | One credential source for Xiaomi MiMo Token Plan (AMS) quota queries |
+| `XIAOMI_TOKEN_PLAN_SGP_API_KEY` | One credential source for Xiaomi MiMo Token Plan (SGP) quota queries |
 
 Credentials come from DSH's credential service first, then the environment variable of the same name.
 

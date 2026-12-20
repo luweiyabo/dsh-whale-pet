@@ -16,7 +16,7 @@ import {
     readCodexQuota,
 } from '../lib/balance-quota.js';
 
-test('额度来源分类：Codex 本地、OpenCode、GLM 国内/国际', () => {
+test('额度来源分类：Codex 本地、OpenCode、GLM 国内/国际、MiniMax、小米 Token Plan', () => {
     // baseURL 为空时才允许按 route id 精确映射。
     assert.equal(classifyQuotaProvider({ route: 'openai-codex' }), 'codex');
     assert.equal(classifyQuotaProvider({ route: 'opencode-go' }), 'opencode-go');
@@ -24,6 +24,11 @@ test('额度来源分类：Codex 本地、OpenCode、GLM 国内/国际', () => {
     assert.equal(classifyQuotaProvider({ route: 'zai' }), 'glm-intl');
     assert.equal(classifyQuotaProvider({ route: 'zai-coding-cn' }), 'glm-cn');
     assert.equal(classifyQuotaProvider({ route: 'zhipu' }), 'glm-cn');
+    assert.equal(classifyQuotaProvider({ route: 'minimax' }), 'minimax');
+    assert.equal(classifyQuotaProvider({ route: 'minimax-cn' }), 'minimax-cn');
+    assert.equal(classifyQuotaProvider({ route: 'xiaomi-token-plan-cn' }), 'xiaomi-token-plan-cn');
+    assert.equal(classifyQuotaProvider({ route: 'xiaomi-token-plan-ams' }), 'xiaomi-token-plan-ams');
+    assert.equal(classifyQuotaProvider({ route: 'xiaomi-token-plan-sgp' }), 'xiaomi-token-plan-sgp');
     // 官方 defaultBaseURL / 官方主机：按 host 识别。
     assert.equal(
         classifyQuotaProvider({ route: 'zai-coding-cn', baseURL: 'https://open.bigmodel.cn/api/coding' }),
@@ -38,13 +43,54 @@ test('额度来源分类：Codex 本地、OpenCode、GLM 国内/国际', () => {
         classifyQuotaProvider({ route: 'custom', baseURL: 'https://opencode.ai/zen/go/v1' }),
         'opencode-go'
     );
+    assert.equal(
+        classifyQuotaProvider({ route: 'minimax', baseURL: 'https://api.minimax.io/anthropic' }),
+        'minimax'
+    );
+    assert.equal(
+        classifyQuotaProvider({ route: 'minimax-cn', baseURL: 'https://api.minimaxi.com/anthropic' }),
+        'minimax-cn'
+    );
+    assert.equal(
+        classifyQuotaProvider({ route: 'custom', baseURL: 'https://api.minimax.cn/backend' }),
+        'minimax-cn'
+    );
+    assert.equal(
+        classifyQuotaProvider({ route: 'custom', baseURL: 'https://token-plan-cn.xiaomimimo.com/v1' }),
+        'xiaomi-token-plan-cn'
+    );
+    assert.equal(
+        classifyQuotaProvider({ route: 'custom', baseURL: 'https://token-plan-ams.xiaomimimo.com/v1' }),
+        'xiaomi-token-plan-ams'
+    );
+    assert.equal(
+        classifyQuotaProvider({ route: 'custom', baseURL: 'https://token-plan-sgp.xiaomimimo.com/v1' }),
+        'xiaomi-token-plan-sgp'
+    );
+    assert.equal(
+        classifyQuotaProvider({ route: 'xiaomi', baseURL: 'https://api.xiaomimimo.com/v1' }),
+        null,
+        '普通小米 API 路由不是 Token Plan'
+    );
     assert.equal(classifyQuotaProvider({ route: 'deepseek-account' }), null);
     assert.equal(classifyQuotaProvider({ route: 'unknown', baseURL: 'https://example.com' }), null);
 });
 
 test('自定义中转站 baseURL 不按路由把 key 发去官方端点', () => {
     const relay = 'https://relay.example/v1';
-    for (const route of ['zai', 'zai-coding-cn', 'zhipu', 'opencode-go', 'opencode', 'openai-codex']) {
+    for (const route of [
+        'zai',
+        'zai-coding-cn',
+        'zhipu',
+        'opencode-go',
+        'opencode',
+        'openai-codex',
+        'minimax',
+        'minimax-cn',
+        'xiaomi-token-plan-cn',
+        'xiaomi-token-plan-ams',
+        'xiaomi-token-plan-sgp',
+    ]) {
         assert.equal(classifyQuotaProvider({ route, baseURL: relay }), null, route);
     }
     assert.equal(classifyQuotaProvider({ route: 'zai', baseURL: 'not a url' }), null, '非法 URL 不可用');
@@ -56,6 +102,18 @@ test('自定义中转站 baseURL 不按路由把 key 发去官方端点', () => 
         null,
         '后缀伪装的主机不可用'
     );
+    assert.equal(
+        classifyQuotaProvider({
+            route: 'xiaomi-token-plan-cn',
+            baseURL: 'https://token-plan-cn.xiaomimimo.com.evil.example/v1',
+        }),
+        null,
+        'Token Plan 主机后缀伪装不可用'
+    );
+    assert.equal(
+        classifyQuotaProvider({ route: 'minimax', baseURL: 'https://api.minimax.io.evil.example/anthropic' }),
+        null
+    );
 });
 
 test('额度凭据引用：profile 最优先，fallback 使用 DSH 真实 env 名', () => {
@@ -64,6 +122,11 @@ test('额度凭据引用：profile 最优先，fallback 使用 DSH 真实 env �
     assert.deepEqual(quotaKeyRefs('glm-intl', {}), ['ZAI_API_KEY']);
     assert.deepEqual(quotaKeyRefs('glm-cn', {}), ['ZAI_CODING_CN_API_KEY']);
     assert.deepEqual(quotaKeyRefs('opencode-go', {}), ['OPENCODE_API_KEY']);
+    assert.deepEqual(quotaKeyRefs('minimax', {}), ['MINIMAX_API_KEY']);
+    assert.deepEqual(quotaKeyRefs('minimax-cn', {}), ['MINIMAX_CN_API_KEY']);
+    assert.deepEqual(quotaKeyRefs('xiaomi-token-plan-cn', {}), ['XIAOMI_TOKEN_PLAN_CN_API_KEY']);
+    assert.deepEqual(quotaKeyRefs('xiaomi-token-plan-ams', {}), ['XIAOMI_TOKEN_PLAN_AMS_API_KEY']);
+    assert.deepEqual(quotaKeyRefs('xiaomi-token-plan-sgp', {}), ['XIAOMI_TOKEN_PLAN_SGP_API_KEY']);
     // 注册表 nativeAuth.env 与固定 fallback 去重，profile.apiKeyEnv 仍排第一。
     assert.deepEqual(
         quotaKeyRefs('glm-cn', {
@@ -126,6 +189,214 @@ test('GLM 国内/国际按 type+unit 选 5h 与周窗口，不依赖数组顺序
         pickQuotaEntry(body, { list: 'data.limits', types: ['TOKENS_LIMIT'], unit: 6 }).percentage,
         27
     );
+});
+
+test('MiniMax remains_percent：5h/周 used percent 字符串与重置时间', () => {
+    const body = {
+        model_remains: [
+            {
+                model_name: 'general',
+                current_interval_used_percent: '8%',
+                current_interval_total_percent: '100%',
+                current_interval_status: 1,
+                end_time: 1796731215319,
+                current_weekly_used_percent: '19%',
+                current_weekly_total_percent: '100%',
+                current_weekly_status: 1,
+                weekly_end_time: 1797274352477,
+            },
+        ],
+        base_resp: { status_code: 0, status_msg: 'success' },
+    };
+    for (const id of ['minimax', 'minimax-cn']) {
+        const windows = parseQuotaPayload(id, body);
+        assert.deepEqual(
+            windows.map((item) => [item.key, item.label, item.usedPct]),
+            [
+                ['rolling', '5h', 8],
+                ['weekly', '周', 19],
+            ],
+            id
+        );
+        assert.equal(windows[0].resetAt, 1796731215319);
+        assert.equal(windows[1].resetAt, 1797274352477);
+    }
+});
+
+test('MiniMax 旧字段与状态：remaining/count 回退、无限制窗口跳过、鉴权业务码', () => {
+    const legacy = parseQuotaPayload('minimax', {
+        model_remains: [
+            {
+                model_name: 'general',
+                current_interval_total_count: 1000,
+                current_interval_usage_count: 250,
+                current_interval_remaining_percent: 75,
+                current_weekly_total_count: 1000,
+                current_weekly_usage_count: 400,
+                current_weekly_remaining_percent: 60,
+                end_time: 1793959200000,
+                weekly_end_time: 1794182400000,
+            },
+        ],
+    });
+    assert.deepEqual(
+        legacy.map((item) => [item.key, item.usedPct]),
+        [
+            ['rolling', 25],
+            ['weekly', 40],
+        ],
+        'remaining percent 优先于次数'
+    );
+    const countOnly = parseQuotaPayload('minimax', {
+        model_remains: [
+            {
+                current_interval_total_count: 1000,
+                current_interval_usage_count: 250,
+                current_weekly_total_count: 1000,
+                current_weekly_usage_count: 400,
+            },
+        ],
+    });
+    assert.deepEqual(
+        countOnly.map((item) => [item.key, item.usedPct]),
+        [
+            ['rolling', 75],
+            ['weekly', 60],
+        ],
+        '仅有次数时 usage_count 按剩余次数换算'
+    );
+    const scale = parseQuotaPayload('minimax', {
+        model_remains: [
+            {
+                model_name: 'general',
+                current_interval_status: 3,
+                current_interval_used_percent: '0%',
+                current_weekly_status: 1,
+                current_weekly_used_percent: '30%',
+                weekly_end_time: 1794182400000,
+            },
+        ],
+    });
+    assert.deepEqual(
+        scale.map((item) => item.key),
+        ['weekly'],
+        'status=3 的无限制窗口不显示'
+    );
+    const exhausted = parseQuotaPayload('minimax', {
+        model_remains: [{ model_name: 'general', current_interval_status: 2, end_time: 1793959200000 }],
+    });
+    assert.equal(exhausted[0].usedPct, 100, 'status=2 且没有百分比时按已用尽处理');
+    assert.equal(parseQuotaPayload('minimax', { base_resp: { status_code: 1016 } }), null);
+    assert.equal(parseQuotaPayload('minimax', { model_remains: [] }), null);
+    assert.equal(parseQuotaPayload('minimax', { model_remains: [{ model_name: 'video' }] }), null);
+    assert.equal(parseQuotaPayload('minimax-cn', null), null);
+});
+
+test('小米 MiMo Token Plan：月/年周期识别、积分换算已用百分比与 UTC end_at', () => {
+    const body = {
+        object: 'token_plan',
+        plan_code: 'pro',
+        period: { start_at: '2026-09-21 23:59:59', end_at: '2027-09-21 23:59:59' },
+        quota: { total_credits: 10000000, used_credits: 1500000, remaining_credits: 8500000 },
+        auto_renew: false,
+    };
+    const windows = parseQuotaPayload('xiaomi-token-plan-cn', body);
+    assert.equal(windows.length, 1);
+    assert.equal(windows[0].key, 'yearly');
+    assert.equal(windows[0].label, '年');
+    assert.equal(windows[0].usedPct, 15);
+    assert.equal(windows[0].resetAt, Date.parse('2027-09-21T23:59:59Z'));
+    const monthly = parseQuotaPayload('xiaomi-token-plan-cn', {
+        period: { start_at: '2026-09-21 00:00:00', end_at: '2026-10-21 00:00:00' },
+        quota: { total_credits: 1000, used_credits: 250 },
+    });
+    assert.equal(monthly[0].key, 'monthly');
+    assert.equal(monthly[0].label, '月');
+    const wrapped = parseQuotaPayload('xiaomi-token-plan-ams', {
+        data: {
+            quota: { total_credits: 100, remaining_credits: 20 },
+            period: { end_at: '2027-01-17 23:59:59' },
+        },
+    });
+    assert.equal(wrapped[0].usedPct, 80);
+    assert.equal(wrapped[0].resetAt, Date.parse('2027-01-17T23:59:59Z'));
+    assert.equal(wrapped[0].key, 'monthly', '缺少 start_at 时按月度兜底');
+    const mixed = parseQuotaPayload('xiaomi-token-plan-sgp', {
+        data: { period: { start_at: '2027-01-01 00:00:00', end_at: '2028-01-01 00:00:00' } },
+        quota: { total_credits: 100, remaining_credits: 25 },
+    });
+    assert.equal(mixed[0].key, 'yearly', 'quota 在顶层时仍读取 data.period');
+    assert.equal(mixed[0].usedPct, 75);
+    const usedOnly = parseQuotaPayload('xiaomi-token-plan-sgp', {
+        quota: { total_credits: 100, used_credits: 30 },
+    });
+    assert.equal(usedOnly[0].usedPct, 30);
+    assert.equal(usedOnly[0].resetAt, null);
+    assert.equal(parseQuotaPayload('xiaomi-token-plan-sgp', { quota: { total_credits: 0 } }), null);
+    assert.equal(
+        parseQuotaPayload('xiaomi-token-plan-sgp', {
+            quota: { total_credits: 100, remaining_credits: 150 },
+        }),
+        null
+    );
+    assert.equal(parseQuotaPayload('xiaomi-token-plan-sgp', { quota: { total_credits: 100 } }), null);
+    assert.equal(parseQuotaPayload('xiaomi-token-plan-sgp', {}), null);
+});
+
+test('MiniMax 业务错误码映射与小米端点固定：只向官方主机发 Bearer', async () => {
+    const original = globalThis.fetch;
+    const calls = [];
+    const respond = (body) => async (url, init) => {
+        calls.push([url, init.headers.Authorization]);
+        return { status: 200, ok: true, json: async () => body };
+    };
+    try {
+        globalThis.fetch = respond({ base_resp: { status_code: 1016, status_msg: 'invalid api key' } });
+        await assert.rejects(fetchQuota('minimax', 'sk-test'), (e) => e.code === 'auth');
+        assert.deepEqual(calls.pop(), [
+            'https://api.minimax.io/backend/account/token_plan/remains_percent',
+            'Bearer sk-test',
+        ]);
+        globalThis.fetch = respond({ base_resp: { status_code: 1003 } });
+        await assert.rejects(fetchQuota('minimax-cn', 'sk-cn'), (e) => e.code === 'auth');
+        assert.deepEqual(calls.pop(), [
+            'https://api.minimax.cn/backend/account/token_plan/remains_percent',
+            'Bearer sk-cn',
+        ]);
+        globalThis.fetch = respond({ base_resp: { status_code: 1008 } });
+        await assert.rejects(fetchQuota('minimax', 'sk-test'), (e) => e.code === 'quota');
+        calls.pop();
+        globalThis.fetch = respond({ status_code: 1016, status_msg: 'invalid api key' });
+        await assert.rejects(fetchQuota('minimax', 'sk-test'), (e) => e.code === 'auth');
+        calls.pop();
+        globalThis.fetch = respond({ data: { status_code: 1004, status_msg: 'authorized error' } });
+        await assert.rejects(fetchQuota('minimax-cn', 'sk-cn'), (e) => e.code === 'auth');
+        calls.pop();
+        globalThis.fetch = respond({ base_resp: { status_code: 9999 } });
+        await assert.rejects(fetchQuota('minimax', 'sk-test'), (e) => e.code === 'upstream');
+        globalThis.fetch = respond({
+            quota: { total_credits: 10, used_credits: 5, remaining_credits: 5 },
+            period: { end_at: '2027-01-17 23:59:59' },
+        });
+        const result = await fetchQuota('xiaomi-token-plan-ams', 'tp-test');
+        assert.equal(result.windows[0].usedPct, 50);
+        assert.deepEqual(calls.pop(), [
+            'https://token-plan-ams.xiaomimimo.com/v1/platform/token_plan',
+            'Bearer tp-test',
+        ]);
+        for (const [id, url] of [
+            ['xiaomi-token-plan-cn', 'https://token-plan-cn.xiaomimimo.com/v1/platform/token_plan'],
+            ['xiaomi-token-plan-sgp', 'https://token-plan-sgp.xiaomimimo.com/v1/platform/token_plan'],
+        ]) {
+            globalThis.fetch = respond({
+                quota: { total_credits: 10, used_credits: 5, remaining_credits: 5 },
+            });
+            await fetchQuota(id, 'tp-test');
+            assert.deepEqual(calls.pop(), [url, 'Bearer tp-test']);
+        }
+    } finally {
+        globalThis.fetch = original;
+    }
 });
 
 test('Codex rate_limits 字段容错：used/remaining/reset 秒与绝对时间', () => {

@@ -327,7 +327,7 @@ DSH_WEB_URL=http://127.0.0.1:62704 npm run test:e2e
 
 - [`lib/index.js`](https://github.com/luweiyabo/dsh-whale-pet/blob/main/lib/index.js)：宿主侧设置、静态动画、自定义动作、模型与余额/套餐额度 API
 - [`lib/balance-source.js`](https://github.com/luweiyabo/dsh-whale-pet/blob/main/lib/balance-source.js)：余额来源分类与错误诊断（宿主侧纯函数）
-- [`lib/balance-quota.js`](https://github.com/luweiyabo/dsh-whale-pet/blob/main/lib/balance-quota.js)：Codex / OpenCode Go / GLM Coding 套餐额度查询
+- [`lib/balance-quota.js`](https://github.com/luweiyabo/dsh-whale-pet/blob/main/lib/balance-quota.js)：Codex / OpenCode Go / GLM Coding / MiniMax / 小米 MiMo Token Plan 套餐额度查询
 - [`lib/balance-providers.js`](https://github.com/luweiyabo/dsh-whale-pet/blob/main/lib/balance-providers.js)、[`lib/deepseek-balance.js`](https://github.com/luweiyabo/dsh-whale-pet/blob/main/lib/deepseek-balance.js)：钱包余额端点与响应解析
 - [`src/client/`](https://github.com/luweiyabo/dsh-whale-pet/tree/main/src/client)：浏览器侧源码
 - [`lib/client.js`](https://github.com/luweiyabo/dsh-whale-pet/blob/main/lib/client.js)：由 `src/client/` 生成的浏览器 bundle（不要手改）
@@ -390,11 +390,11 @@ DSH_WEB_URL=http://127.0.0.1:62704 npm run test:e2e
 开启「显示余额」查看余额，开启「余额提醒」在余额或套餐额度不足时提醒。
 
 - **DeepSeek 账户**（已登录）：走 DSH 账户服务，不需要 API key。
-- **套餐 / 订阅**（Kimi Coding、GLM Coding、Codex、Copilot 等）：余额区显示“套餐/订阅计费”，额度查询见下一条。
-- **套餐额度**：Codex 读本地日志（5h/周）；OpenCode Go 查官方接口（5h/周/月）；GLM Coding 查官方接口（5h/周）。气泡显示窗口百分比，详情显示进度条与重置倒计时；没有数据时不伪造。只使用官方 baseURL，自定义地址视为不支持。
+- **套餐 / 订阅**（Kimi Coding、GLM Coding、Codex、Copilot、MiniMax M Plan、小米 MiMo Token Plan 等）：余额区显示“套餐/订阅计费”，额度查询见下一条。
+- **套餐额度**：Codex 读本地日志（5h/周）；OpenCode Go 查官方接口（5h/周/月）；GLM Coding 查官方接口（5h/周）；MiniMax M Plan 查官方接口（5h/周）；小米 MiMo Token Plan 查官方接口（按计费周期积分，区分月 / 年窗口）。气泡显示窗口百分比，详情显示进度条与重置倒计时；没有数据时不伪造。只使用官方 baseURL，自定义地址视为不支持。Kimi Coding、Qwen Token Plan、Copilot 等尚未接入额度查询，只显示套餐计费状态。
 - **API-key 钱包**（DeepSeek / Moonshot）：key 只在宿主使用，只发往官方余额端点；未知路由不猜。
 
-默认阈值 CNY 5 / USD 1，跌破只提醒一次，充值后复位；套餐周/月额度剩余 ≤5% 时提醒一次，5h 窗口不提醒。提醒优先走系统通知，同时保留页内气泡；系统通知不可用时退回提示音 + 标题圆点。余额默认 60 秒刷新，右键可立即刷新，回合结束自动刷新。代理读取 DSH 启动时的 `HTTPS_PROXY` / `HTTP_PROXY` / `ALL_PROXY`，不支持 SOCKS。
+默认阈值 CNY 5 / USD 1，跌破只提醒一次，充值后复位；套餐周/月/年额度剩余 ≤5% 时提醒一次，5h 窗口不提醒。提醒优先走系统通知，同时保留页内气泡；系统通知不可用时退回提示音 + 标题圆点。余额默认 60 秒刷新，右键可立即刷新，回合结束自动刷新。代理读取 DSH 启动时的 `HTTPS_PROXY` / `HTTP_PROXY` / `ALL_PROXY`，不支持 SOCKS。
 
 ### 回合完成提示
 
@@ -441,6 +441,11 @@ $DSH_HOME/whale-pet/actions/
 | `ZAI_API_KEY` | z.ai（GLM Coding 国际站）套餐额度查询凭据来源之一 |
 | `ZAI_CODING_CN_API_KEY` | GLM Coding 国内站（智谱）套餐额度查询凭据来源之一 |
 | `OPENCODE_API_KEY` | OpenCode Go 套餐额度查询凭据来源之一 |
+| `MINIMAX_API_KEY` | MiniMax M Plan（国际站）套餐额度查询凭据来源之一 |
+| `MINIMAX_CN_API_KEY` | MiniMax M Plan（国内站）套餐额度查询凭据来源之一 |
+| `XIAOMI_TOKEN_PLAN_CN_API_KEY` | 小米 MiMo Token Plan（CN）额度查询凭据来源之一 |
+| `XIAOMI_TOKEN_PLAN_AMS_API_KEY` | 小米 MiMo Token Plan（AMS）额度查询凭据来源之一 |
+| `XIAOMI_TOKEN_PLAN_SGP_API_KEY` | 小米 MiMo Token Plan（SGP）额度查询凭据来源之一 |
 
 凭据优先从 DSH 凭据服务读取，其次读同名环境变量。
 

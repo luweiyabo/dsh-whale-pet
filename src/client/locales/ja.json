@@ -42,7 +42,7 @@
         "secBalance": "アカウント残高",
         "hintBalance": "まず取得元を選びます（アカウント／プラン／ウォレット）。API キーのウォレットは明示的な同意がある場合だけ照会します",
         "labelBalanceAlert": "残高通知",
-        "hintBalanceAlert": "ウォレットが設定したしきい値を下回るか、プランの週/月枠の残りが設定した割合以下になったときに 1 回通知します。回復すると解除されます（しきい値は設定ファイルで変更できます）",
+        "hintBalanceAlert": "ウォレットが設定したしきい値を下回るか、プランの週/月/年枠の残りが設定した割合以下になったときに 1 回通知します。回復すると解除されます（しきい値は設定ファイルで変更できます）",
         "labelAllowApiKey": "API キーでの照会を許可",
         "hintAllowApiKey": "キーはホスト内でのみ使い、プロバイダー公式の残高エンドポイントにだけ送信します。ログやブラウザには書き込みません",
         "labelThresholdCny": "CNY しきい値",
@@ -281,6 +281,7 @@
         "quotaAlertLine": "{window}枠の残り {remaining}%",
         "quotaWindowWeek": "週間",
         "quotaWindowMonth": "月間",
+        "quotaWindowYear": "年間",
         "notifyStepOne": "{n} ステップ"
     },
     "animNames": {

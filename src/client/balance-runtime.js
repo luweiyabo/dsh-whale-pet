@@ -75,6 +75,7 @@ export function useBalanceRuntime(deps) {
             loading: tPet('meterLoading'),
             quotaWeek: tPet('quotaWindowWeek'),
             quotaMonth: tPet('quotaWindowMonth'),
+            quotaYear: tPet('quotaWindowYear'),
             errors: {
                 network: tPet('meterErrorNetwork'),
                 timeout: tPet('meterErrorTimeout'),
@@ -235,7 +236,7 @@ export function useBalanceRuntime(deps) {
         if (/ECONN|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|UND_ERR/.test(code)) return 'network';
         return 'protocol';
     };
-    // 套餐额度独立拉取：Codex 读本地日志；OpenCode/GLM 走官方 quota 接口。
+    // 套餐额度独立拉取：Codex 读本地日志；OpenCode/GLM/MiniMax/小米走官方 quota 接口。
     var refreshQuota = useCallback(
         (mb, queryBase, seq, force) => {
             fetch(
@@ -258,6 +259,7 @@ export function useBalanceRuntime(deps) {
                                 thresholds: {
                                     weekly: quotaAlertCfg.weeklyPct,
                                     monthly: quotaAlertCfg.monthlyPct,
+                                    yearly: quotaAlertCfg.yearlyPct,
                                 },
                                 thresholdPct: QUOTA_ALERT_REMAINING_PCT,
                                 now: at,

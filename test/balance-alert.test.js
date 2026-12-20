@@ -203,7 +203,7 @@ test('提醒文案多币种合并、最多两个', () => {
     assert.equal(text.body, 'DeepSeek 账户 · CNY 12.34（阈值 20.00） · USD 1.20（阈值 3.00）');
 });
 
-test('套餐额度提醒：只认周/月，剩余 ≤5% 提醒一次，恢复后复位', () => {
+test('套餐额度提醒：只认周/月/年，剩余 ≤5% 提醒一次，恢复后复位', () => {
     assert.equal(QUOTA_ALERT_REMAINING_PCT, 5);
     const windows = [
         { key: 'rolling', label: '5h', usedPct: 99 },
@@ -261,19 +261,31 @@ test('套餐额度提醒：只认周/月，剩余 ≤5% 提醒一次，恢复后
     assert.equal(unknown.state.weekly.below, true);
 });
 
-test('套餐额度提醒支持周/月独立阈值', () => {
+test('套餐额度提醒支持周/月/年独立阈值，年阈值未配置时沿用月阈值', () => {
     const result = evaluateQuotaAlerts({
         state: {},
         windows: [
             { key: 'weekly', label: '周', usedPct: 96 },
             { key: 'monthly', label: '月', usedPct: 92 },
+            { key: 'yearly', label: '年', usedPct: 90 },
         ],
-        thresholds: { weekly: 5, monthly: 8 },
+        thresholds: { weekly: 5, monthly: 8, yearly: 12 },
         now: 1000,
     });
     assert.deepEqual(
         result.alerts.map((a) => a.key),
-        ['weekly', 'monthly']
+        ['weekly', 'monthly', 'yearly']
+    );
+    const fallback = evaluateQuotaAlerts({
+        state: {},
+        windows: [{ key: 'yearly', label: '年', usedPct: 93 }],
+        thresholds: { weekly: 5, monthly: 8 },
+        now: 1000,
+    });
+    assert.deepEqual(
+        fallback.alerts.map((a) => a.key),
+        ['yearly'],
+        '只配置 monthlyPct 时年周期按 8% 阈值提醒'
     );
 });
 
@@ -284,6 +296,7 @@ test('套餐额度提醒文案：窗口名走词条，剩余百分比向下取�
             quotaAlertLine: '{window}额度剩余 {remaining}%',
             quotaWindowWeek: '周',
             quotaWindowMonth: '月',
+            quotaWindowYear: '年',
         })[key] || key;
     const text = formatQuotaAlert(
         [
@@ -295,4 +308,6 @@ test('套餐额度提醒文案：窗口名走词条，剩余百分比向下取�
     );
     assert.equal(text.title, '套餐额度不足');
     assert.equal(text.body, 'Codex · 周额度剩余 4.9% · 月额度剩余 5%');
+    const yearly = formatQuotaAlert([{ key: 'yearly', remainingPct: 3 }], 'MiMo', t);
+    assert.equal(yearly.body, 'MiMo · 年额度剩余 3%');
 });

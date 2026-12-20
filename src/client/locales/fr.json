@@ -42,7 +42,7 @@
         "secBalance": "Solde du compte",
         "hintBalance": "Choisissez d’abord la source (compte / forfait / portefeuille) ; les portefeuilles à clé API ne sont interrogés qu’après autorisation explicite",
         "labelBalanceAlert": "Alerte de solde",
-        "hintBalanceAlert": "Alerte une fois lorsque le portefeuille passe sous le seuil configuré, ou lorsque le quota hebdomadaire/mensuel du forfait atteint le pourcentage configuré ; réinitialisée après retour à la normale (seuils modifiables dans le fichier de configuration)",
+        "hintBalanceAlert": "Alerte une fois lorsque le portefeuille passe sous le seuil configuré, ou lorsque le quota hebdomadaire/mensuel/annuel du forfait atteint le pourcentage configuré ; réinitialisée après retour à la normale (seuils modifiables dans le fichier de configuration)",
         "labelAllowApiKey": "Autoriser les requêtes par clé API",
         "hintAllowApiKey": "La clé reste dans l’hôte et n’est envoyée qu’au point d’accès officiel de solde du fournisseur",
         "labelThresholdCny": "Seuil CNY",
@@ -281,6 +281,7 @@
         "quotaAlertLine": "Quota {window} restant : {remaining} %",
         "quotaWindowWeek": "hebdomadaire",
         "quotaWindowMonth": "mensuel",
+        "quotaWindowYear": "annuel",
         "notifyStepOne": "{n} étape"
     },
     "animNames": {

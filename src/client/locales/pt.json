@@ -42,7 +42,7 @@
         "secBalance": "Saldo da conta",
         "hintBalance": "Escolha a fonte primeiro (conta / plano / carteira); carteiras com chave de API só são consultadas após consentimento explícito",
         "labelBalanceAlert": "Alerta de saldo",
-        "hintBalanceAlert": "Avisa uma vez quando a carteira fica abaixo do limite configurado, ou quando a cota semanal/mensal do plano chega ao percentual configurado; reinicia após recuperação (limites editáveis no arquivo de configuração)",
+        "hintBalanceAlert": "Avisa uma vez quando a carteira fica abaixo do limite configurado, ou quando a cota semanal/mensal/anual do plano chega ao percentual configurado; reinicia após recuperação (limites editáveis no arquivo de configuração)",
         "labelAllowApiKey": "Permitir consultas com chave de API",
         "hintAllowApiKey": "A chave permanece no Host e é enviada apenas ao endpoint oficial de saldo do provedor",
         "labelThresholdCny": "Limite em CNY",
@@ -281,6 +281,7 @@
         "quotaAlertLine": "Cota {window} restante: {remaining}%",
         "quotaWindowWeek": "semanal",
         "quotaWindowMonth": "mensal",
+        "quotaWindowYear": "anual",
         "notifyStepOne": "{n} passo"
     },
     "animNames": {

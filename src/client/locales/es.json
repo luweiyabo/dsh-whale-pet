@@ -42,7 +42,7 @@
         "secBalance": "Saldo de la cuenta",
         "hintBalance": "Primero elige la fuente (cuenta / plan / monedero); los monederos con clave de API solo se consultan con consentimiento explícito",
         "labelBalanceAlert": "Alerta de saldo",
-        "hintBalanceAlert": "Avisa una vez cuando el monedero baja del umbral configurado, o cuando la cuota semanal/mensual del plan queda en el porcentaje configurado o menos; se restablece al recuperarse (umbrales editables en el archivo de configuración)",
+        "hintBalanceAlert": "Avisa una vez cuando el monedero baja del umbral configurado, o cuando la cuota semanal/mensual/anual del plan queda en el porcentaje configurado o menos; se restablece al recuperarse (umbrales editables en el archivo de configuración)",
         "labelAllowApiKey": "Permitir consultas con clave de API",
         "hintAllowApiKey": "La clave permanece en el Host y solo se envía al servicio oficial de saldo del proveedor",
         "labelThresholdCny": "Umbral en CNY",
@@ -281,6 +281,7 @@
         "quotaAlertLine": "Cuota {window} restante: {remaining} %",
         "quotaWindowWeek": "semanal",
         "quotaWindowMonth": "mensual",
+        "quotaWindowYear": "anual",
         "notifyStepOne": "{n} paso"
     },
     "animNames": {

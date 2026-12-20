@@ -42,7 +42,7 @@
         "secBalance": "Guthaben",
         "hintBalance": "Zuerst Quelle wählen (Konto / Tarif / Wallet); API-Schlüssel-Wallets werden nur nach ausdrücklicher Zustimmung abgefragt",
         "labelBalanceAlert": "Guthabenwarnung",
-        "hintBalanceAlert": "Einmal warnen, wenn das Guthaben unter den konfigurierten Schwellenwert fällt oder das Wochen-/Monatskontingent des Tarifs den konfigurierten Prozentsatz erreicht; nach Erholung zurückgesetzt (Schwellenwerte in der Konfigurationsdatei änderbar)",
+        "hintBalanceAlert": "Einmal warnen, wenn das Guthaben unter den konfigurierten Schwellenwert fällt oder das Wochen-/Monats-/Jahreskontingent des Tarifs den konfigurierten Prozentsatz erreicht; nach Erholung zurückgesetzt (Schwellenwerte in der Konfigurationsdatei änderbar)",
         "labelAllowApiKey": "API-Schlüssel-Abfragen erlauben",
         "hintAllowApiKey": "Der Schlüssel bleibt im Host und geht nur an den offiziellen Guthaben-Endpunkt des Anbieters",
         "labelThresholdCny": "Schwellenwert CNY",
@@ -281,6 +281,7 @@
         "quotaAlertLine": "{window}-Kontingent: noch {remaining} %",
         "quotaWindowWeek": "Wochen",
         "quotaWindowMonth": "Monats",
+        "quotaWindowYear": "Jahres",
         "notifyStepOne": "{n} Schritt"
     },
     "animNames": {

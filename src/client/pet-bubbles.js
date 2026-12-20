@@ -73,6 +73,7 @@ export function createPetBubbles({ h }) {
             var key = String((w && w.key) || '').toLowerCase();
             if (key === 'weekly') return tPet('quotaWindowWeek');
             if (key === 'monthly') return tPet('quotaWindowMonth');
+            if (key === 'yearly') return tPet('quotaWindowYear');
             return (w && w.label) || '5h';
         };
         var quotaRows =

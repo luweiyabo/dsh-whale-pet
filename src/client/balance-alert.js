@@ -24,10 +24,11 @@ export const DEFAULT_BALANCE = Object.freeze({
     turnRefresh: true,
     allowApiKey: true,
     timeoutMs: 12000,
-    quotaAlert: Object.freeze({ weeklyPct: 5, monthlyPct: 5 }),
+    quotaAlert: Object.freeze({ weeklyPct: 5, monthlyPct: 5, yearlyPct: 5 }),
 });
 
-// 套餐周/月额度默认剩余阈值；配置里可分别手改 quotaAlert.weeklyPct / monthlyPct。
+// 套餐周/月/年额度默认剩余阈值；配置里可分别手改 quotaAlert.weeklyPct /
+// monthlyPct / yearlyPct。
 export const QUOTA_ALERT_REMAINING_PCT = 5;
 
 /**
@@ -312,18 +313,22 @@ export function evaluateQuotaAlerts(input) {
         : QUOTA_ALERT_REMAINING_PCT;
     const configured = i.thresholds && typeof i.thresholds === 'object' ? i.thresholds : {};
     const thresholdFor = (key) => {
-        const n = Number(configured[key]);
+        let n = Number(configured[key]);
+        // 兼容只配置了周/月阈值的旧调用：年周期未单独配置时沿用月阈值。
+        if (!Number.isFinite(n) && key === 'yearly') n = Number(configured.monthly);
         return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : fallback;
     };
     for (const window of i.windows || []) {
         if (!window || typeof window !== 'object') continue;
         const rawKey = String(window.key || '').toLowerCase();
         const key =
-            rawKey === 'monthly' || window.label === '月'
-                ? 'monthly'
-                : rawKey === 'weekly' || window.label === '周'
-                  ? 'weekly'
-                  : null;
+            rawKey === 'yearly' || window.label === '年'
+                ? 'yearly'
+                : rawKey === 'monthly' || window.label === '月'
+                  ? 'monthly'
+                  : rawKey === 'weekly' || window.label === '周'
+                    ? 'weekly'
+                    : null;
         if (!key) continue;
         const threshold = thresholdFor(key);
         if (window.usedPct === null || window.usedPct === undefined || window.usedPct === '') continue;
@@ -350,7 +355,13 @@ export function formatQuotaAlert(alerts, providerLabel, t) {
                   return key;
               };
     const list = (alerts || []).slice(0, 2).map((alert) => {
-        const windowLabel = tr(alert.key === 'monthly' ? 'quotaWindowMonth' : 'quotaWindowWeek');
+        const windowLabel = tr(
+            alert.key === 'yearly'
+                ? 'quotaWindowYear'
+                : alert.key === 'monthly'
+                  ? 'quotaWindowMonth'
+                  : 'quotaWindowWeek'
+        );
         const remaining = Math.max(0, Math.floor(Number(alert.remainingPct) * 10) / 10);
         return tr('quotaAlertLine')
             .replace('{window}', windowLabel)

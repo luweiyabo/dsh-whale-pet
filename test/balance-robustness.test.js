@@ -158,6 +158,33 @@ test('失败时保留上次余额并标注时间', () => {
     );
 });
 
+test('套餐额度气泡摘要按周/月/年本地化窗口名', () => {
+    const labels = {
+        balance: '余额 ',
+        plan: '套餐/订阅计费',
+        loading: '查询中…',
+        failed: '查询失败',
+        quotaWeek: '周',
+        quotaMonth: '月',
+        quotaYear: '年',
+    };
+    const text = formatMeterText(
+        {
+            status: 'plan',
+            providerLabel: 'MiMo Token Plan',
+            quota: {
+                status: 'ready',
+                windows: [
+                    { key: 'monthly', label: '月', usedPct: 20 },
+                    { key: 'yearly', label: '年', usedPct: 30 },
+                ],
+            },
+        },
+        labels
+    );
+    assert.equal(text, '余额 MiMo Token Plan · 月 20% · 年 30%');
+});
+
 test('金额文案支持多币种', () => {
     assert.equal(meterAmountText(null), '');
     assert.equal(meterAmountText([]), '');

@@ -130,7 +130,7 @@ export function createConfig({ INTENT_ACTIONS, ACTS, MOVES, CLICKS, normalizeAni
                 }
             }
             if (user.balance.quotaAlert && typeof user.balance.quotaAlert === 'object') {
-                for (var quotaKey of ['weeklyPct', 'monthlyPct']) {
+                for (var quotaKey of ['weeklyPct', 'monthlyPct', 'yearlyPct']) {
                     var quotaPct = user.balance.quotaAlert[quotaKey];
                     if (typeof quotaPct === 'number' && quotaPct >= 0 && quotaPct <= 100)
                         c.balance.quotaAlert[quotaKey] = quotaPct;

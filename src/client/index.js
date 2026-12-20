@@ -320,6 +320,7 @@ window.__ModuleLoader__.load({
             var key = String((window && window.key) || '').toLowerCase();
             if (key === 'weekly') return (labels && labels.quotaWeek) || 'Weekly';
             if (key === 'monthly') return (labels && labels.quotaMonth) || 'Monthly';
+            if (key === 'yearly') return (labels && labels.quotaYear) || 'Yearly';
             return (window && window.label) || '5h';
         }
         /** 额度窗口摘要：5h 62% · 周 31%；没有可用窗口返回空串。 */
