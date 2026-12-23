@@ -61,30 +61,33 @@ export function useBalanceRuntime(deps) {
             return;
         }
         var mb = meterBalanceRef.current;
+        // 通过 ref 读取最新翻译函数：本回调依赖为空（保持引用稳定），直接捕获
+        // tPet 会让切换语言后余额气泡文案停留在首次渲染的语言。
+        var tr = tPetRef.current || tPet;
         var text = formatMeterText(mb, {
-            balance: tPet('meterBalance'),
-            resolving: tPet('meterResolving'),
-            waiting: tPet('meterWaiting'),
-            unsupported: tPet('meterUnsupported'),
-            failed: tPet('meterFailed'),
-            stale: tPet('meterStale'),
-            consent: tPet('meterConsent'),
-            signedOut: tPet('meterSignedOut'),
-            accountUnavailable: tPet('meterAccountUnavailable'),
-            plan: tPet('meterPlan'),
-            loading: tPet('meterLoading'),
-            quotaWeek: tPet('quotaWindowWeek'),
-            quotaMonth: tPet('quotaWindowMonth'),
-            quotaYear: tPet('quotaWindowYear'),
+            balance: tr('meterBalance'),
+            resolving: tr('meterResolving'),
+            waiting: tr('meterWaiting'),
+            unsupported: tr('meterUnsupported'),
+            failed: tr('meterFailed'),
+            stale: tr('meterStale'),
+            consent: tr('meterConsent'),
+            signedOut: tr('meterSignedOut'),
+            accountUnavailable: tr('meterAccountUnavailable'),
+            plan: tr('meterPlan'),
+            loading: tr('meterLoading'),
+            quotaWeek: tr('quotaWindowWeek'),
+            quotaMonth: tr('quotaWindowMonth'),
+            quotaYear: tr('quotaWindowYear'),
             errors: {
-                network: tPet('meterErrorNetwork'),
-                timeout: tPet('meterErrorTimeout'),
-                tls: tPet('meterErrorTls'),
-                auth: tPet('meterErrorAuth'),
-                account: tPet('meterErrorAccount'),
-                protocol: tPet('meterErrorProtocol'),
-                upstream: tPet('meterErrorUpstream'),
-                'missing-key': tPet('meterErrorMissingKey'),
+                network: tr('meterErrorNetwork'),
+                timeout: tr('meterErrorTimeout'),
+                tls: tr('meterErrorTls'),
+                auth: tr('meterErrorAuth'),
+                account: tr('meterErrorAccount'),
+                protocol: tr('meterErrorProtocol'),
+                upstream: tr('meterErrorUpstream'),
+                'missing-key': tr('meterErrorMissingKey'),
             },
         });
         // 常驻余额气泡独立于临时通知层：通知消失后余额自动回来。
@@ -119,12 +122,17 @@ export function useBalanceRuntime(deps) {
             // 同一来源重复提醒时替换而不是叠加（tag 稳定且 <=16 字符）
             var tag = o.tag || 'wp-alert';
             var focusedNow = pageVisible() && pageFocused();
-            var showAlertBubble = () =>
+            // 告警气泡使用有限 TTL（非 sticky）：开启余额气泡后 sticky 告警会永久
+            // 盖住余额气泡且没有关闭入口；同时遵守「显示气泡」总开关。
+            var showAlertBubble = () => {
+                var c = cfgRef.current || DEFAULT_CONFIG;
+                if (c.bubbles === false) return;
                 setBubble({
                     text: text.title + ' · ' + text.body,
                     seq: Date.now(),
-                    sticky: !!cfgNow.meter,
+                    sticky: false,
                 });
+            };
             var playChime = () => {
                 notifySoundRef.current.prime();
                 notifySoundRef.current.play();
@@ -148,6 +156,14 @@ export function useBalanceRuntime(deps) {
                 supported: notifier.supported(),
                 permission: notifier.permission(),
             });
+            // 页内气泡关闭时降级为系统通知/提示音，不能直接 setBubble 绕过开关
+            if (decision.channel === 'bubble' && cfgNow.bubbles === false) {
+                var systemReady =
+                    notifier.secureContext() && notifier.supported() && notifier.permission() === 'granted';
+                decision = systemReady
+                    ? { channel: 'system', title: false }
+                    : { channel: 'sound', title: true };
+            }
             if (decision.channel === 'system') {
                 var sent = notifier.send({
                     title: text.title,

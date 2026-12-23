@@ -129,6 +129,9 @@ export function useMotionRuntime(deps) {
             pendingMoveRef.current = null; // 移动池全悬空：撤销计划，调用方回落随机动作
             return false;
         }
+        // 计划与目标动画绑定：只有这个动画就绪才启动位移；加载失败或被其他
+        // 动画抢占时必须回滚，不能让待机/转向动画驱动位移。
+        pendingMoveRef.current.anim = moveAnim;
         playNext(moveAnim, true);
         return true;
     };
@@ -193,7 +196,8 @@ export function useMotionRuntime(deps) {
             }
             if (t === lastT) {
                 stalledFrames += 1;
-                if (stalledFrames >= 20 && el.paused) {
+                // 缓冲卡死时 currentTime 不变但 paused 仍为 false，必须同样收尾
+                if (stalledFrames >= 20) {
                     finishAt(pos);
                     return;
                 }
@@ -204,6 +208,23 @@ export function useMotionRuntime(deps) {
             moveRef.current = requestAnimationFrame(step); // 继续下一帧
         };
         moveRef.current = requestAnimationFrame(step);
+    };
+
+    // 仅当指定动画就绪时才启动位移；计划对应的动画被抢占/换掉则回滚计划
+    var startDriveFor = (el, anim) => {
+        var pm = pendingMoveRef.current;
+        if (!pm) return;
+        if (pm.anim !== anim) {
+            pendingMoveRef.current = null;
+            return;
+        }
+        startDrive(el);
+    };
+
+    // 移动动画加载失败（ended 回调收到失败动画 id）时清掉对应计划
+    var cancelPendingMoveFor = (anim) => {
+        var pm = pendingMoveRef.current;
+        if (pm && pm.anim === anim) pendingMoveRef.current = null;
     };
 
     // 停止移动（点击/拖拽打断时调用）：取消计划 + 使 rAF 失效 + 取消帧
@@ -366,16 +387,18 @@ export function useMotionRuntime(deps) {
         if (Math.hypot(dx, dy) < CLICK_MOVE_MIN_PX) return false; // 目标太近，忽略
         stopDrive(); // 打断当前移动/计划，重新规划
         setFacing(dx >= 0 ? 'right' : 'left'); // 朝目标方向
+        var dist = Math.hypot(dx, dy);
+        var moveAnim = dist > RUN_DISTANCE_PX ? RUN_ANIM : WALK_ANIM;
         pendingMoveRef.current = {
             startX: cx / W,
             startY: cy / H,
             targetX: tx / W,
             targetY: ty / H,
             dir: dx >= 0 ? 1 : -1,
+            anim: moveAnim,
         };
         greetAfterMoveRef.current = greet; // 到达后是否打招呼
-        var dist = Math.hypot(dx, dy);
-        playNext(dist > RUN_DISTANCE_PX ? RUN_ANIM : WALK_ANIM, true);
+        playNext(moveAnim, true);
         return true;
     };
     var moveToRef = useRef(null);
@@ -409,6 +432,8 @@ export function useMotionRuntime(deps) {
         currentCenterY,
         tryPlanMove,
         startDrive,
+        startDriveFor,
+        cancelPendingMoveFor,
         stopDrive,
         startInertia,
         stopInertia,

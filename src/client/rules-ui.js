@@ -117,11 +117,14 @@ export function createRulesUi({ h, react, kit, normalizeRule, isSafeRegexPattern
         var [conds, setConds] = useState(
             (rule.when || []).map((c) => ({ field: c.field, op: c.op, value: c.value || '' }))
         );
-        var [priority, setPriority] = useState(Number(rule.priority) || 3);
+        // 0 是合法值（priority 0 / holdMs 0），不能用 || 兜底改写默认值
+        var numOr = (value, fallback) =>
+            Number.isFinite(Number(value)) && value !== '' && value !== null ? Number(value) : fallback;
+        var [priority, setPriority] = useState(numOr(rule.priority, 3));
         var [cooldownSec, setCooldownSec] = useState(
-            Math.max(1, Math.round((rule.cooldownMs || 30000) / 1000))
+            Math.max(1, Math.round(numOr(rule.cooldownMs, 30000) / 1000))
         );
-        var [holdSec, setHoldSec] = useState(Math.max(0, Math.round((rule.holdMs || 3000) / 1000)));
+        var [holdSec, setHoldSec] = useState(Math.max(0, Math.round(numOr(rule.holdMs, 3000) / 1000)));
         var [bubble, setBubble] = useState(rule.bubble || '');
         var [actions, setActions] = useState((rule.actions || []).slice());
         var [touched, setTouched] = useState(false);

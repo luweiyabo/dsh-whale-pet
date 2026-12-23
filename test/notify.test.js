@@ -10,6 +10,7 @@ import {
     isSecureScope,
     notificationEnvironment,
     notifyDecision,
+    sendSystemNotification,
     shortHash,
     systemTagFor,
     titleMark,
@@ -668,4 +669,61 @@ test('子代理会话判定缺失或抛错时按普通会话处理（不吞提�
         [['turn', 's1']]
     );
     assert.deepEqual(run({}), [['turn', 's1']]);
+});
+
+test('sendSystemNotification：成功不降级，同步失败与异步 onerror 都只降级一次', () => {
+    let fallback = 0;
+    const ok = { send: () => true };
+    assert.equal(
+        sendSystemNotification(ok, { title: '完成' }, () => fallback++),
+        true
+    );
+    assert.equal(fallback, 0, '系统通知成功时不能再播放提示音/补标题');
+
+    const failed = { send: () => false };
+    assert.equal(
+        sendSystemNotification(failed, { title: '完成' }, () => fallback++),
+        false
+    );
+    assert.equal(fallback, 1, '同步失败应降级一次');
+
+    let options;
+    const asyncFail = {
+        send(opts) {
+            options = opts;
+            return true;
+        },
+    };
+    assert.equal(
+        sendSystemNotification(asyncFail, { title: '完成' }, () => fallback++),
+        true
+    );
+    options.onFail();
+    assert.equal(fallback, 2, '展示阶段 onerror 应触发降级');
+    options.onFail();
+    assert.equal(fallback, 2, 'onFail 重复触发也只能降级一次');
+
+    let once = 0;
+    const both = {
+        send(opts) {
+            opts.onFail();
+            return false;
+        },
+    };
+    assert.equal(
+        sendSystemNotification(both, {}, () => once++),
+        false
+    );
+    assert.equal(once, 1, '同步返回 false 且回调已触发时不能降级两次');
+
+    const throws = {
+        send() {
+            throw new Error('boom');
+        },
+    };
+    assert.equal(
+        sendSystemNotification(throws, {}, () => once++),
+        false
+    );
+    assert.equal(once, 2);
 });

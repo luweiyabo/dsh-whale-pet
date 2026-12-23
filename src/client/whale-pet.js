@@ -113,6 +113,7 @@ export function createWhalePet(deps) {
         pickFrom,
         readAlertStore,
         sanitizeTurnStats,
+        sendSystemNotification,
         setSourceState,
         shortHash,
         situationalPool,
@@ -323,6 +324,9 @@ export function createWhalePet(deps) {
         // playing 单一对象：anim=动画名、once=是否一次性、seq=播放序号。
         // seq 每次切换 +1：即使连续选中同一动画，对象变化也能强制重播。
         var [playing, setPlaying] = useState({ anim: IDLE, once: true, seq: 0 });
+        // 长期闭包（事件订阅/行为链）读取最新动画，避免持有过期 playing
+        var playingRef = useRef(playing);
+        playingRef.current = playing;
         // 文字气泡：{ text, seq }；seq 用于同文案重复触发时强制重建动画
         var [bubble, setBubble] = useState(null);
         var [balanceBubble, setBalanceBubble] = useState(null);
@@ -413,7 +417,7 @@ export function createWhalePet(deps) {
         // ---- 移动引擎 ref ----
         var moveRef = useRef(null); // 移动中的 rAF id
         var moveTokenRef = useRef(0); // 移动令牌：每次取消 +1 使旧回调失效
-        var pendingMoveRef = useRef(null); // 计划中的移动 {startX,startY,targetX,targetY,dir}（比例制）
+        var pendingMoveRef = useRef(null); // 计划中的移动 {startX,startY,targetX,targetY,dir,anim}（比例制）
         var greetAfterMoveRef = useRef(false); // 点击目标移动到达后打招呼标记
         // 惯性滑行：{token, raf, active, cx, cy}——cx/cy 为舞台中心当前位置
         var inertiaRef = useRef({ token: 0, raf: null, active: false, cx: 0, cy: 0 });
@@ -720,29 +724,33 @@ export function createWhalePet(deps) {
                 // 页面不可见：系统通知是主通道；发不出去（限流/构造失败/未授权/权限竞态）
                 // 才降级一次为「提示音 + 标题圆点」，避免同一条提示响两声。
                 if (decision.channel === 'system') {
-                    var sent = notifierRef.current.send({
-                        title: sessionName ? text.title + ' · ' + sessionName : text.title,
-                        body: text.body,
-                        icon: '/whale-pet/poster/icon.png',
-                        // Windows toast Tag 上限 16 字符；tag 里带会话短哈希，
-                        // 不同会话同 seq 时也不会互相替换/限流丢弃（见 systemTagFor）。
-                        tag: systemTagFor(entry),
-                        requireInteraction: entry.kind === 'waiting',
-                        onClick: () => {
-                            // Electron 不保证置顶，尽力而为；浏览器会自己聚焦标签
-                            try {
-                                window.focus();
-                            } catch (e) {
-                                /* 忽略 */
-                            }
-                            openNotifySession(entry.sessionId);
+                    sendSystemNotification(
+                        notifierRef.current,
+                        {
+                            title: sessionName ? text.title + ' · ' + sessionName : text.title,
+                            body: text.body,
+                            icon: '/whale-pet/poster/icon.png',
+                            // Windows toast Tag 上限 16 字符；tag 里带会话短哈希，
+                            // 不同会话同 seq 时也不会互相替换/限流丢弃（见 systemTagFor）。
+                            tag: systemTagFor(entry),
+                            requireInteraction: entry.kind === 'waiting',
+                            onClick: () => {
+                                // Electron 不保证置顶，尽力而为；浏览器会自己聚焦标签
+                                try {
+                                    window.focus();
+                                } catch (e) {
+                                    /* 忽略 */
+                                }
+                                openNotifySession(entry.sessionId);
+                            },
                         },
-                        // 展示阶段失败（onerror，异步）：已响过提示音，只补标题圆点。
-                        onFail: bumpNotifyTitle,
-                    });
-                    chime();
-                    if (sent) return;
-                    bumpNotifyTitle();
+                        // 发送失败（同步返回 false / 异步 onerror）：补提示音 + 标题圆点；
+                        // 系统通知本身成功时不再播放 WebAudio 提示音（平台会响）。
+                        () => {
+                            chime();
+                            bumpNotifyTitle();
+                        }
+                    );
                     return;
                 }
                 if (decision.channel === 'sound') {
@@ -857,9 +865,10 @@ export function createWhalePet(deps) {
 
         // ---- 一次性动画播完的回调（endedRef 由 useVideoLayer 在 play 时读取） ----
         var endedRef = useRef(null);
-        endedRef.current = () => {
+        endedRef.current = (failedAnim) => {
             if (dragRef.current.active) return; // 拖拽中：不打断
-            var cur = animRef.current;
+            // 加载失败时 player 会带上失败动画 id；正常播完则读当前动画
+            var cur = failedAnim || animRef.current;
             if (cur === TURN) {
                 // 东张西望播完 → 翻转朝向
                 setFacing((f) => (f === 'left' ? 'right' : 'left'));
@@ -872,6 +881,9 @@ export function createWhalePet(deps) {
             }
             // 移动动画播完：点击目标移动 → 打招呼并取消选中；自主漫游 → 进行为链
             if (MOVES.indexOf(cur) !== -1 || cur === TARGET_MOVE_ANIM) {
+                // 移动动画加载失败：先回滚绑定在该动画上的位移计划，否则后续
+                // tryPlanMove 会误以为仍在计划中（停摆）或由别的动画驱动位移
+                cancelPendingMoveFor(cur);
                 if (greetAfterMoveRef.current) {
                     greetAfterMoveRef.current = false;
                     setSelected(false); // 到达后取消选中
@@ -914,6 +926,7 @@ export function createWhalePet(deps) {
             pickFrom,
             playNext,
             playing,
+            playingRef,
             prefersReducedMotion,
             showBubble,
             situationalPool,
@@ -929,7 +942,7 @@ export function createWhalePet(deps) {
                 // 旧视频保持自己的 transform 淡出，两者互不影响；
                 // onReady 时 facingRef 已是翻转后的值（setFacing 的渲染先于本回调）
                 el.style.transform = animFacingTransform(playing.anim, facingRef.current);
-                if (pendingMoveRef.current) startDrive(el);
+                startDriveFor(el, playing.anim);
                 setPosterOn(false); // 首帧视频就绪：海报淡出
             });
         }, [playing]);
@@ -967,7 +980,7 @@ export function createWhalePet(deps) {
             if (!hiddenNow && was) {
                 play(playing.anim, playing.once, (el) => {
                     el.style.transform = animFacingTransform(playing.anim, facingRef.current);
-                    if (pendingMoveRef.current) startDrive(el);
+                    startDriveFor(el, playing.anim);
                 });
             }
         }, [cfg && cfg.visible, settingsPanelVisible, isLeader, playing]);
@@ -1464,7 +1477,8 @@ export function createWhalePet(deps) {
             currentCenterX,
             currentCenterY,
             tryPlanMove,
-            startDrive,
+            startDriveFor,
+            cancelPendingMoveFor,
             stopDrive,
             startInertia,
             stopInertia,

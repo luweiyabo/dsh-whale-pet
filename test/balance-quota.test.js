@@ -670,3 +670,56 @@ test('所有额度厂商都有固定端点；HTTP 厂商有至少一个窗口定
         }
     }
 });
+
+test('Codex CODEX_HOME：~ 前缀展开到家目录，纯空白回落 ~/.codex 而非相对路径', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'wp-codex-home-'));
+    const fakeHome = join(root, 'home');
+    const codexDir = join(fakeHome, 'codex-home');
+    const logDir = join(codexDir, 'sessions', '2026', '11', '22');
+    await mkdir(logDir, { recursive: true });
+    await writeFile(
+        join(logDir, 'rollout.jsonl'),
+        JSON.stringify({
+            type: 'event',
+            payload: { rate_limits: { primary: { used_percent: 21, resets_in_seconds: 120 } } },
+        })
+    );
+    const prevHome = process.env.HOME;
+    const prevProfile = process.env.USERPROFILE;
+    const prevCodex = process.env.CODEX_HOME;
+    const prevCwd = process.cwd();
+    process.env.HOME = fakeHome;
+    process.env.USERPROFILE = fakeHome;
+    try {
+        process.env.CODEX_HOME = '~/codex-home';
+        const tilde = await readCodexQuota();
+        assert.equal(tilde.ok, true);
+        assert.equal(tilde.windows[0].usedPct, 21, '~ 应展开到家目录');
+
+        // 纯空白应回落到 ~/.codex（这里不存在日志），不能读当前目录下的 ./sessions
+        const cwdDir = join(root, 'cwd');
+        const wrongDir = join(cwdDir, 'sessions', '2026', '11', '22');
+        await mkdir(wrongDir, { recursive: true });
+        await writeFile(
+            join(wrongDir, 'rollout-wrong.jsonl'),
+            JSON.stringify({
+                type: 'event',
+                payload: { rate_limits: { primary: { used_percent: 99, resets_in_seconds: 120 } } },
+            })
+        );
+        process.chdir(cwdDir);
+        process.env.CODEX_HOME = '   ';
+        const blank = await readCodexQuota();
+        assert.equal(blank.ok, false);
+        assert.equal(blank.errorCode, 'no-logs');
+    } finally {
+        process.chdir(prevCwd);
+        if (prevHome === undefined) delete process.env.HOME;
+        else process.env.HOME = prevHome;
+        if (prevProfile === undefined) delete process.env.USERPROFILE;
+        else process.env.USERPROFILE = prevProfile;
+        if (prevCodex === undefined) delete process.env.CODEX_HOME;
+        else process.env.CODEX_HOME = prevCodex;
+        await rm(root, { recursive: true, force: true });
+    }
+});

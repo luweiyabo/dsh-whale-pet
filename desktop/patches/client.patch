@@ -1,8 +1,7 @@
 diff --git a/src/client/behavior-chain.js b/src/client/behavior-chain.js
-index 3f39dd4..81c3b66 100644
 --- a/src/client/behavior-chain.js
 +++ b/src/client/behavior-chain.js
-@@ -11,10 +11,15 @@ export function createBehaviorChain(deps) {
+@@ -11,10 +11,15 @@
          DEFAULT_CONFIG,
          FOLLOW_CHANCE,
          IDLE,
@@ -18,7 +17,7 @@ index 3f39dd4..81c3b66 100644
          localeNowRef,
          pickFrom,
          playNext,
-@@ -44,6 +49,20 @@ export function createBehaviorChain(deps) {
+@@ -45,6 +50,20 @@
      // 播完按概率选下一个；概率与动作池读设置配置，缺省用代码默认。
      // 点击/拖拽打断的动画播完后先回待机（缓冲），待机播完再进随机链。
      var pickNext = () => {
@@ -40,10 +39,9 @@ index 3f39dd4..81c3b66 100644
          var acts = (cfgRef.current && cfgRef.current.pools && cfgRef.current.pools.acts) || ACTS;
          var moves = (cfgRef.current && cfgRef.current.pools && cfgRef.current.pools.moves) || MOVES;
 diff --git a/src/client/interactions.js b/src/client/interactions.js
-index 9be4c00..b6c3ebc 100644
 --- a/src/client/interactions.js
 +++ b/src/client/interactions.js
-@@ -13,6 +13,7 @@ export function useInteractions(deps) {
+@@ -13,6 +13,7 @@
          GREET_ANIM,
          IDLE,
          INERTIA_MIN_SPEED,
@@ -51,7 +49,7 @@ index 9be4c00..b6c3ebc 100644
          api,
          balanceEnabled,
          cfgRef,
-@@ -37,6 +38,7 @@ export function useInteractions(deps) {
+@@ -37,6 +38,7 @@
          halfW,
          hideRef,
          inertiaRef,
@@ -59,7 +57,7 @@ index 9be4c00..b6c3ebc 100644
          justDraggedRef,
          lastClickAtRef,
          layout,
-@@ -195,7 +197,7 @@ export function useInteractions(deps) {
+@@ -198,7 +200,7 @@
                  setPeek(edgeZoneHit(e.clientX, e.clientY, hideRef.current.edge));
              }
              // 回待机并循环（拖完先安静地呼吸，点击后再进行为链）
@@ -68,7 +66,7 @@ index 9be4c00..b6c3ebc 100644
          }
          // 没拖过：交给 handleClick
      };
-@@ -232,6 +234,8 @@ export function useInteractions(deps) {
+@@ -235,6 +237,8 @@
              anim = pickFrom(zoneClicks.length ? zoneClicks : clicks) || IDLE; // 全悬空回落待机
          }
          playNext(anim, true);
@@ -77,7 +75,7 @@ index 9be4c00..b6c3ebc 100644
          // 切换选中态：选中后点击屏幕即可让宠物走过去
          var next = !selected;
          setSelected(next);
-@@ -252,6 +256,10 @@ export function useInteractions(deps) {
+@@ -255,6 +259,10 @@
          if (dragRef.current.active || dragRef.current.dragging) return; // 拖拽中不弹
          e.preventDefault(); // 屏蔽浏览器默认菜单
          e.stopPropagation();
@@ -89,10 +87,9 @@ index 9be4c00..b6c3ebc 100644
          var x = Math.min(e.clientX, window.innerWidth - 210);
          var y = Math.min(e.clientY, window.innerHeight - 210);
 diff --git a/src/client/whale-pet.js b/src/client/whale-pet.js
-index 4358a06..7b0a5dd 100644
 --- a/src/client/whale-pet.js
 +++ b/src/client/whale-pet.js
-@@ -167,6 +167,9 @@ export function createWhalePet(deps) {
+@@ -168,6 +168,9 @@
          useEffect(() => {
              if (!store) return;
              var un = store.subscribe((v) => {
@@ -102,7 +99,7 @@ index 4358a06..7b0a5dd 100644
                  setCfg(v);
              });
              store.load();
-@@ -906,10 +909,15 @@ export function createWhalePet(deps) {
+@@ -918,10 +921,15 @@
              DEFAULT_CONFIG,
              FOLLOW_CHANCE,
              IDLE,
@@ -118,7 +115,7 @@ index 4358a06..7b0a5dd 100644
              localeNowRef,
              pickFrom,
              playNext,
-@@ -978,7 +986,8 @@ export function createWhalePet(deps) {
+@@ -991,7 +999,8 @@
          // 参数经 arbOptsRef 动态读取（设置自动保存即热生效，不重建事件流）。
          useEffect(() => {
              // 非主标签不订阅事件流：同一浏览器多标签会重复订阅、重复播放
@@ -128,7 +125,7 @@ index 4358a06..7b0a5dd 100644
              var arbiter = createArbiter(arbOptsRef.current);
              var onIntent = (intent) => {
                  var prev = intentRef.current;
-@@ -1007,7 +1016,9 @@ export function createWhalePet(deps) {
+@@ -1020,7 +1029,9 @@
                  // 规则意图优先用规则自定义气泡文案
                  if (intent !== INTENT.IDLE) {
                      var cNow = cfgRef.current;
@@ -139,7 +136,7 @@ index 4358a06..7b0a5dd 100644
                          showMeterBubble();
                      } else if (isRule && ruleDef && ruleDef.bubble) {
                          showBubble(ruleDef.bubble);
-@@ -1019,6 +1030,12 @@ export function createWhalePet(deps) {
+@@ -1032,6 +1043,12 @@
                      }
                  }
                  if (intent === INTENT.IDLE || !pool.length) {
@@ -152,7 +149,7 @@ index 4358a06..7b0a5dd 100644
                      // 意图消退（或该意图池被清空）：仅从非 IDLE 回落时收尾。
                      // 已完成的一次性意图动作已经进入自主链，不应再次切换；
                      // 尚未完成则让当前视频自然播完。
-@@ -1056,113 +1073,119 @@ export function createWhalePet(deps) {
+@@ -1069,113 +1086,119 @@
                      return;
                  }
                  intentActionRef.current = { intent: intent, anim: nextAnim, completed: false };
@@ -375,7 +372,7 @@ index 4358a06..7b0a5dd 100644
              return () => {
                  stop();
                  unsub();
-@@ -1394,10 +1417,18 @@ export function createWhalePet(deps) {
+@@ -1407,10 +1430,18 @@
                  )
                      return;
                  if (moveToRef.current) moveToRef.current(e.clientX, e.clientY);
@@ -396,7 +393,7 @@ index 4358a06..7b0a5dd 100644
  
          // ---- 位移/惯性在 motion-runtime.js ----
          var motionRuntime = useMotionRuntime({
-@@ -1507,6 +1538,7 @@ export function createWhalePet(deps) {
+@@ -1521,6 +1552,7 @@
              GREET_ANIM,
              IDLE,
              INERTIA_MIN_SPEED,
@@ -404,7 +401,7 @@ index 4358a06..7b0a5dd 100644
              api,
              balanceEnabled,
              cfgRef,
-@@ -1531,6 +1563,7 @@ export function createWhalePet(deps) {
+@@ -1545,6 +1577,7 @@
              halfW,
              hideRef,
              inertiaRef,
@@ -412,7 +409,7 @@ index 4358a06..7b0a5dd 100644
              justDraggedRef,
              lastClickAtRef,
              layout,
-@@ -1571,6 +1604,31 @@ export function createWhalePet(deps) {
+@@ -1585,6 +1618,31 @@
              menuOpenSettings,
          } = interactions;
  

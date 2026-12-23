@@ -348,6 +348,38 @@ test('pickFrom 冷却期内剔除最近加载失败的动画，冷却后恢复',
     setCustomAnims([]);
 });
 
+test('turn/end 不清 WAITING_USER：审批跨回合时继续保持等待态', () => {
+    const pending = [
+        { type: 'approval/requested' },
+        { type: 'session/event', event: { type: 'turn/end', data: {} } },
+    ];
+    assert.equal(intentAfter(pending), INTENT.WAITING_USER, '审批未处理前 turn/end 不能回落 IDLE');
+    assert.equal(
+        intentAfter([...pending, { type: 'approval/resolved' }]),
+        INTENT.IDLE,
+        'approval/resolved 后才结束等待态'
+    );
+    const question = [
+        { type: 'question/requested' },
+        { type: 'session/event', event: { type: 'turn/end', data: {} } },
+    ];
+    assert.equal(intentAfter(question), INTENT.WAITING_USER);
+    assert.equal(intentAfter([...question, { type: 'question/resolved' }]), INTENT.IDLE);
+});
+
+test('空队列清除 LISTENING：排队消息被取消后不永久停留倾听', () => {
+    const queued = { type: 'session/queue', items: [{ id: 1 }] };
+    const cleared = { type: 'session/queue', items: [] };
+    assert.equal(intentAfter([queued]), INTENT.LISTENING);
+    assert.equal(
+        intentAfter([queued, cleared, { type: 'host/session-status', running: false }]),
+        INTENT.IDLE,
+        'queue [] 后 LISTENING 必须清除'
+    );
+    // 非数组 items 不误清（保持旧数据容错）
+    assert.equal(intentAfter([queued, { type: 'session/queue' }]), INTENT.LISTENING);
+});
+
 // ============================================================================
 // 浏览器实测指南（手动验证同一条链路，含真实去抖/消退时序）
 // ============================================================================

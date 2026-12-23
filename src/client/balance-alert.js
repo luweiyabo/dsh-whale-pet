@@ -264,16 +264,20 @@ export function evaluateBalanceAlerts(input) {
  * @param {Array} bonus
  */
 export function mergeWalletBalances(normal, bonus) {
-    const by = {};
+    // 用 Map 而不是普通对象：币种来自接口/账户数据，普通对象键为 "__proto__"
+    // 时会命中 Object.prototype 并污染原型（"constructor" 同理）。
+    const by = new Map();
     const add = (list, field) => {
         for (const wallet of list || []) {
             if (!wallet || typeof wallet.currency !== 'string') continue;
             const amount = normalizeDecimal(wallet.balance);
             if (amount === null) continue;
-            if (!by[wallet.currency]) {
-                by[wallet.currency] = { currency: wallet.currency, total: '0', normal: '0', bonus: '0' };
+            let row = by.get(wallet.currency);
+            if (!row) {
+                row = { currency: wallet.currency, total: '0', normal: '0', bonus: '0' };
+                by.set(wallet.currency, row);
             }
-            by[wallet.currency][field] = addDecimal(by[wallet.currency][field], amount);
+            row[field] = addDecimal(row[field], amount);
         }
     };
     add(normal, 'normal');
@@ -282,10 +286,10 @@ export function mergeWalletBalances(normal, bonus) {
         const at = BALANCE_CURRENCIES.indexOf(currency);
         return at === -1 ? BALANCE_CURRENCIES.length : at;
     };
-    return Object.keys(by)
+    return [...by.keys()]
         .sort((a, b) => order(a) - order(b) || a.localeCompare(b))
         .map((currency) => {
-            const row = by[currency];
+            const row = by.get(currency);
             return {
                 currency,
                 total: addDecimal(row.normal, row.bonus) || '0',

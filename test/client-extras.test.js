@@ -59,6 +59,19 @@ test('数值 gt/lt 也适用于其它字段', () => {
     assert.equal(condMatch({ field: 'missing', op: 'gt', value: '1' }, frame), false);
 });
 
+test('缺失字段的 eq 不匹配字符串 "undefined"', () => {
+    assert.equal(condMatch({ field: 'missing', op: 'eq', value: 'undefined' }, {}), false);
+    assert.equal(condMatch({ field: 'data.error', op: 'eq', value: 'undefined' }, { data: {} }), false);
+    assert.equal(
+        condMatch({ field: 'data.error', op: 'eq', value: 'undefined' }, { data: { error: undefined } }),
+        false
+    );
+    assert.equal(
+        condMatch({ field: 'data.error', op: 'eq', value: 'boom' }, { data: { error: 'boom' } }),
+        true
+    );
+});
+
 test('normalizeRule 把 time 值补零并保留 gt/lt', () => {
     const rule = normalizeRule({
         id: 'r_late_night',

@@ -152,11 +152,13 @@ function isLeapYear(year) {
     return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
 }
 
-/** 年内日序（1-366，本地时间） */
+/** 年内日序（1-366，本地日期） */
 function dayOfYear(date) {
-    const start = new Date(date.getFullYear(), 0, 1);
-    const ms = new Date(date.getFullYear(), date.getMonth(), date.getDate()) - start;
-    return Math.floor(ms / 86400000) + 1;
+    // 用 UTC 计算日差，避免本地时区夏令时切换让 24h 差值少/多一小时
+    const year = date.getFullYear();
+    const start = Date.UTC(year, 0, 1);
+    const current = Date.UTC(year, date.getMonth(), date.getDate());
+    return Math.round((current - start) / 86400000) + 1;
 }
 
 /** 环形日距（年末与年初相邻） */

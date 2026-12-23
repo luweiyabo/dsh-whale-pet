@@ -49,3 +49,9 @@ jobs:
       # 与 prepublishOnly 调用同一个脚本，避免 CI 与本地/发布检查漂移。
       - name: 全部质量门禁
         run: npm run verify
+
+      # 根 verify 不覆盖 desktop/：至少保证桌面端语法、overlay 补丁与状态机测试
+      - name: 桌面端检查与测试
+        run: |
+          npm --prefix desktop run check
+          node --test desktop/tests/desktop-core.spec.mjs desktop/tests/hit-region.spec.mjs desktop/tests/overlay-build.spec.mjs
