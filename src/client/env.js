@@ -103,13 +103,31 @@ export function createEnv(react) {
      */
     function useLeaderTab() {
         var idRef = useRef('wp-' + Math.random().toString(36).slice(2, 10));
-        var [leader, setLeader] = useState(() => !leaderRecordFresh(readLeaderRecord(), Date.now()));
+        var [leader, setLeader] = useState(
+            () => pageVisible() && !leaderRecordFresh(readLeaderRecord(), Date.now())
+        );
         useEffect(() => {
             var id = idRef.current;
             var disposed = false;
+            var release = () => {
+                try {
+                    var current = readLeaderRecord();
+                    if (current && current.id === id) window.localStorage.removeItem(LEADER_KEY);
+                } catch (e) {
+                    /* 忽略 */
+                }
+            };
             var claim = () => {
+                if (disposed) return;
                 if (leaderStorageBroken) {
                     setLeader(true);
+                    return;
+                }
+                // 隐藏标签不续约也不占位：否则切到别的标签后，隐藏标签仍保持
+                // 心跳新鲜，新标签一直判为非主标签而不渲染宠物。
+                if (!pageVisible()) {
+                    release();
+                    setLeader(false);
                     return;
                 }
                 var now = Date.now();
@@ -136,23 +154,20 @@ export function createEnv(react) {
             var onStorage = (e) => {
                 if (e.key === LEADER_KEY && !disposed) claim();
             };
-            var onHide = () => {
-                try {
-                    var current = readLeaderRecord();
-                    if (current && current.id === id) window.localStorage.removeItem(LEADER_KEY);
-                } catch (e) {
-                    /* 忽略 */
-                }
-            };
+            var onVisibility = () => claim();
+            var onHide = () => release();
             window.addEventListener('storage', onStorage);
             window.addEventListener('pagehide', onHide);
+            if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility);
             return () => {
                 disposed = true;
                 clearTimeout(startTimer);
                 clearInterval(beat);
                 window.removeEventListener('storage', onStorage);
                 window.removeEventListener('pagehide', onHide);
-                onHide();
+                if (typeof document !== 'undefined')
+                    document.removeEventListener('visibilitychange', onVisibility);
+                release();
             };
         }, []);
         return leader;

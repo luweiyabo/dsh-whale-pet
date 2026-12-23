@@ -296,6 +296,40 @@ export function createSystemNotifier(deps) {
 }
 
 /**
+ * 发送系统通知并保证降级回调只执行一次：
+ * - send 返回 true：成功交给平台，不调用 onFail（展示阶段失败时 notifier 会回调 onFail）；
+ * - send 返回 false / 抛错：立即调用 onFail；
+ * - 异步 onerror 与同步返回 false 同时发生时，onFail 也只调用一次。
+ * 调用方据此只在失败时播放 WebAudio 提示音，避免系统通知成功时双响。
+ */
+export function sendSystemNotification(notifier, options, onFail) {
+    var failed = false;
+    var fail = function () {
+        if (failed) return;
+        failed = true;
+        if (typeof onFail === 'function') {
+            try {
+                onFail();
+            } catch (e) {
+                /* 降级回调异常不能影响通知层 */
+            }
+        }
+    };
+    var sent = false;
+    try {
+        sent = !!(
+            notifier &&
+            typeof notifier.send === 'function' &&
+            notifier.send(Object.assign({}, options, { onFail: fail }))
+        );
+    } catch (e) {
+        sent = false;
+    }
+    if (!sent) fail();
+    return sent;
+}
+
+/**
  * 提示音适配器（WebAudio 合成，无素材）。
  * 浏览器要求音频上下文由用户手势创建/resume；调用方在点击宠物等手势里 `prime()`。
  */

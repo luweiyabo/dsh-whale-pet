@@ -39,13 +39,16 @@ try {
     $payload = [Console]::In.ReadToEnd() | ConvertFrom-Json
     $sessionId = Get-Id $payload.session_id
     if (-not $sessionId) { exit 0 }
+    $turnId = Get-Id $payload.turn_id
+    if (-not $turnId) { $turnId = Get-Id $payload.prompt_id }
     $agentId = Get-Id $payload.agent_id
     if ($agentId) {
         if ($Source -eq 'codex') { $sessionId = $agentId }
         else { $sessionId = "${sessionId}::agent:${agentId}" }
+        # 子代理所有 hook 事件统一用 agentId 作为子回合键；父会话的
+        # turn_id/prompt_id 属于父回合，不能混用（否则同一子会话会出现两个回合）。
+        $turnId = $agentId
     }
-    $turnId = Get-Id $payload.turn_id
-    if (-not $turnId) { $turnId = Get-Id $payload.prompt_id }
     $toolId = Get-Id $payload.tool_use_id
     $eventName = $payload.hook_event_name
     $at = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
@@ -100,9 +103,8 @@ try {
         }
         'SubagentStart' {
             if ($agentId) {
-                # The parent turn id is not the child's turn id. This marker
+                # turnId is already the child's agentId (see above); this marker
                 # spans the child's lifetime and is closed by SubagentStop.
-                $baseEvent.Remove('turnId')
                 Add-Event 'session_start' $null
                 Add-Event 'prompt' 'WORKING'
             }

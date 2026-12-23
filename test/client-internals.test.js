@@ -214,6 +214,28 @@ test('拒绝存在歧义的量词正则表达式并保留普通模式', () => {
     );
 });
 
+test('顶层相邻量词同样判为危险（原校验只检查组内，a?a?…b 可冻结页面）', () => {
+    const exponential = 'a?'.repeat(25) + 'b';
+    assert.equal(isSafeRegexPattern(exponential), false);
+    assert.equal(isSafeRegexPattern('a+a+b'), false);
+    assert.equal(isSafeRegexPattern('a*a*a*b'), false);
+    assert.equal(
+        normalizeRule({
+            id: 'unsafe-top',
+            when: [{ field: 'data.error', op: 'regex', value: exponential }],
+        }),
+        null
+    );
+    // 有非量化原子分隔的普通模式仍允许
+    assert.equal(isSafeRegexPattern('^error.*timeout$'), true);
+    assert.equal(isSafeRegexPattern('\\d+\\.\\d+'), true);
+    assert.equal(isSafeRegexPattern('^a{2}$'), true);
+    // 无前导原子的量词/空组量化/未闭合字符类判为不安全
+    assert.equal(isSafeRegexPattern('*abc'), false);
+    assert.equal(isSafeRegexPattern('()+'), false);
+    assert.equal(isSafeRegexPattern('[abc'), false);
+});
+
 test('高优先级规则使用防抖延迟而非驻留延迟', async () => {
     const seen = [];
     const arbiter = createArbiter({

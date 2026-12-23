@@ -156,8 +156,12 @@ export function createActivitySystem({ normalizeAnimId }) {
         }
         if (frame.type === 'session/queue') {
             // 排队中的用户消息（busy 时输入进队列）：用户在"说话"→ LISTENING；
-            // 空队列不激活（残留 LISTENING 由 linger 自然消退）
-            if (Array.isArray(frame.items) && frame.items.length) touch(INTENT.LISTENING);
+            // 队列清空（取消/发送完毕）时必须清除，否则没有后续 turn/start 时
+            // LISTENING 会永久残留（它优先级高于 WORKING/THINKING）
+            if (Array.isArray(frame.items)) {
+                if (frame.items.length) touch(INTENT.LISTENING);
+                else clear(INTENT.LISTENING);
+            }
             return next;
         }
         if (frame.type === 'session/event') {
@@ -216,7 +220,9 @@ export function createActivitySystem({ normalizeAnimId }) {
                 return next;
             }
             if (ev.type === 'turn/end') {
-                // 回合结束：清空全部工作类意图、ERROR 与工具记账
+                // 回合结束：清空全部工作类意图、ERROR 与工具记账。
+                // 不清 WAITING_USER：审批/问答可能跨回合，只有 approval/question
+                // resolved 才能结束等待态（见 intent-behavior 行为矩阵说明）。
                 clear(INTENT.WORKING);
                 clear(INTENT.THINKING);
                 clear(INTENT.CODING);
@@ -224,7 +230,6 @@ export function createActivitySystem({ normalizeAnimId }) {
                 clear(INTENT.RESEARCHING);
                 clear(INTENT.LISTENING);
                 clear(INTENT.ERROR);
-                clear(INTENT.WAITING_USER);
                 if (d.reason?.kind === 'error') touch(INTENT.ERROR);
                 next.toolCounts = {};
                 next.stepTools = {};
@@ -272,52 +277,132 @@ export function createActivitySystem({ normalizeAnimId }) {
     var REGEX_CACHE_MAX = 128;
     var regexCache = new Map();
     // 只接受可静态判定为安全的正则子集：拒绝反向引用、lookaround/命名组，
-    // 以及对“包含 alternation 或其他量词”的组再次量化。后者同时覆盖
-    // (a+)+ 与 (a|aa)+ 等典型指数级回溯；普通 ^foo|bar$、(ab)+ 仍可使用。
+    // 对“包含 alternation 或其他量词”的组再次量化（(a+)+、(a|aa)+），
+    // 并在任意嵌套层级拒绝相邻的两个量词原子（a?a?a?…、a+a+ 等）：相邻量词
+    // 在匹配失败时会产生指数级回溯，而原实现只在括号组内检查，顶层 a? 可绕过。
+    // 普通 ^foo|bar$、(ab)+、\d+\.\d+ 仍可使用。
     function isSafeRegexPattern(pattern) {
         if (typeof pattern !== 'string' || pattern.length > 256) return false;
-        var stack = [];
-        var inClass = false;
-        for (var i = 0; i < pattern.length; i++) {
+        // 读 i 处的量词（含惰性后缀 ?）；不是量词返回 null
+        function readQuantifier(at) {
+            var c = pattern[at];
+            if (c === '+' || c === '*' || c === '?') {
+                var end = at + 1;
+                if (pattern[end] === '?') end += 1;
+                return { next: end };
+            }
+            if (c === '{') {
+                var m = /^\{\d+(?:,\d*)?\}/.exec(pattern.slice(at));
+                if (!m) return null;
+                var next = at + m[0].length;
+                if (pattern[next] === '?') next += 1;
+                return { next: next };
+            }
+            return null;
+        }
+        // 顶层也是隐式分组：{ complex, lastQuantified, hasAtom }
+        var frames = [{ complex: false, lastQuantified: false, hasAtom: false }];
+        var i = 0;
+        var n = pattern.length;
+        while (i < n) {
             var ch = pattern[i];
             if (ch === '\\') {
+                if (i + 1 >= n) return false;
                 var escaped = pattern[i + 1];
-                if (!inClass && (/[1-9]/.test(escaped || '') || escaped === 'k')) return false;
-                i++;
+                if (/[1-9]/.test(escaped) || escaped === 'k') return false;
+                i += 2;
+                var frameEsc = frames[frames.length - 1];
+                frameEsc.hasAtom = true;
+                var qEsc = readQuantifier(i);
+                if (qEsc) {
+                    if (frameEsc.lastQuantified) return false;
+                    frameEsc.lastQuantified = true;
+                    frameEsc.complex = true;
+                    i = qEsc.next;
+                } else {
+                    frameEsc.lastQuantified = false;
+                }
                 continue;
             }
-            if (ch === '[' && !inClass) {
-                inClass = true;
+            if (ch === '[') {
+                // 字符类整体算一个原子；类内反斜杠转义不影响外层括号栈
+                i += 1;
+                var closed = false;
+                while (i < n) {
+                    if (pattern[i] === '\\') {
+                        i += 2;
+                        continue;
+                    }
+                    if (pattern[i] === ']') {
+                        i += 1;
+                        closed = true;
+                        break;
+                    }
+                    i += 1;
+                }
+                if (!closed) return false;
+                var frameClass = frames[frames.length - 1];
+                frameClass.hasAtom = true;
+                var qClass = readQuantifier(i);
+                if (qClass) {
+                    if (frameClass.lastQuantified) return false;
+                    frameClass.lastQuantified = true;
+                    frameClass.complex = true;
+                    i = qClass.next;
+                } else {
+                    frameClass.lastQuantified = false;
+                }
                 continue;
             }
-            if (ch === ']' && inClass) {
-                inClass = false;
-                continue;
-            }
-            if (inClass) continue;
             if (ch === '(') {
                 if (pattern[i + 1] === '?') return false;
-                stack.push({ complex: false });
-                continue;
-            }
-            if (ch === '|') {
-                if (stack.length) stack[stack.length - 1].complex = true;
+                frames.push({ complex: false, lastQuantified: false, hasAtom: false });
+                i += 1;
                 continue;
             }
             if (ch === ')') {
-                if (!stack.length) return false;
-                var group = stack.pop();
-                var next = pattern[i + 1];
-                var quantified = next === '+' || next === '*' || next === '?' || next === '{';
-                if (quantified && group.complex) return false;
-                if (group.complex && stack.length) stack[stack.length - 1].complex = true;
+                if (frames.length <= 1) return false;
+                var group = frames.pop();
+                var groupComplex = group.complex || !group.hasAtom;
+                var parent = frames[frames.length - 1];
+                var qGroup = readQuantifier(i + 1);
+                if (qGroup) {
+                    if (parent.lastQuantified || groupComplex) return false;
+                    parent.lastQuantified = true;
+                    parent.complex = true;
+                    i = qGroup.next;
+                } else {
+                    parent.lastQuantified = false;
+                    if (groupComplex) parent.complex = true;
+                    i += 1;
+                }
+                parent.hasAtom = true;
                 continue;
             }
-            if ((ch === '+' || ch === '*' || ch === '?' || ch === '{') && stack.length) {
-                stack[stack.length - 1].complex = true;
+            if (ch === '|') {
+                var frameAlt = frames[frames.length - 1];
+                frameAlt.complex = true;
+                frameAlt.lastQuantified = false;
+                i += 1;
+                continue;
+            }
+            // 量词出现在没有原子的位置（或连续量词）不合法
+            if (ch === '+' || ch === '*' || ch === '?' || (ch === '{' && readQuantifier(i))) return false;
+            // 普通字符（含非量词的 { } 与锚点）视为一个原子
+            var frameAtom = frames[frames.length - 1];
+            frameAtom.hasAtom = true;
+            var qAtom = readQuantifier(i + 1);
+            if (qAtom) {
+                if (frameAtom.lastQuantified) return false;
+                frameAtom.lastQuantified = true;
+                frameAtom.complex = true;
+                i = qAtom.next;
+            } else {
+                frameAtom.lastQuantified = false;
+                i += 1;
             }
         }
-        return stack.length === 0 && !inClass;
+        return frames.length === 1;
     }
 
     // 安全取点路径（'data.error' → frame.data.error；缺字段 → undefined）
@@ -372,7 +457,7 @@ export function createActivitySystem({ normalizeAnimId }) {
             case 'exists':
                 return v !== undefined;
             case 'eq':
-                return String(v) === c.value;
+                return v !== undefined && String(v) === c.value;
             case 'ne':
                 return v !== undefined && String(v) !== c.value;
             case 'contains':

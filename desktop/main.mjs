@@ -10,6 +10,8 @@ import { createReceiver } from './server.mjs';
 import { createActivityStore } from './state.mjs';
 import { createHookManager } from './integrations/hooks.mjs';
 import { createHitRegionController } from './hit-region.mjs';
+import { attachPetWindowRecovery } from './window-recovery.mjs';
+import { installCommandFor } from './install-command.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const dataDir = process.env.WHALEPET_DATA_DIR || path.join(app.getPath('appData'), 'WhalePetDesktop');
@@ -278,8 +280,14 @@ async function setup() {
   petWindow.setIgnoreMouseEvents(true, { forward: true });
   protectWindow(petWindow);
   petWindow.on('close', (event) => { if (!quitting) { event.preventDefault(); setVisible(false).catch(nativeError); } });
-  petWindow.on('unresponsive', () => { stopPointerPoll(); hitController.resetInteraction({ keepVisible: false }); });
-  petWindow.webContents.on('render-process-gone', () => { stopPointerPoll(); hitController.resetInteraction({ keepVisible: false }); });
+  attachPetWindowRecovery(petWindow, {
+    stopPointerPoll,
+    resetInteraction: (options) => hitController.resetInteraction(options),
+    applyVisibility: (visible) => applyVisibility(visible),
+    requestSync: () => hitController.requestSync(),
+    shouldShow: () => storage.getConfig().pet.visible,
+    isQuitting: () => quitting,
+  });
   petWindow.once('ready-to-show', () => {
     if (storage.getConfig().pet.visible) applyVisibility(true);
   });
@@ -338,7 +346,7 @@ async function setup() {
     let destination = path.join(result.filePaths[0], 'whale-pet-dsh-bridge');
     try { await access(destination); destination += `-${Date.now()}`; } catch (error) { if (error.code !== 'ENOENT') throw error; }
     await cp(bridgeDir, destination, { recursive: true, errorOnExist: true, force: false });
-    const installCommand = `dsh plugin --profile web add "${destination}"`;
+    const installCommand = installCommandFor(destination);
     clipboard.writeText(installCommand);
     return { path: destination, command: installCommand };
   });

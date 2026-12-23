@@ -89,6 +89,19 @@ test('农历窗口与本地时区/时钟时刻无关：00:30 与 12:00 命中一
     }
 });
 
+test('夏令时切换不让 dayOfYear 少一天：纽约时区万圣节窗口尾部不丢失', () => {
+    // 2025-11-03 是万圣节（10-31）±3 天窗口的最后一天。旧实现用本地午夜时间戳
+    // 差值再 floor，跨过 3 月春季夏令时后少 1 天，纽约时区会提前一天结束窗口。
+    const previous = process.env.TZ;
+    process.env.TZ = 'America/New_York';
+    try {
+        const at = new Date(2025, 10, 3, 12, 0, 0);
+        assert.ok(festivalsOn(at).includes('halloween'), '纽约 2025-11-03 仍应在万圣节窗口内');
+    } finally {
+        process.env.TZ = previous || 'Asia/Shanghai';
+    }
+});
+
 test('四季动画只在对应季节进入随机池', () => {
     const pool = ['building_a_snowman', 'cooling_with_a_hand_fan', 'coding'];
     const calendar = { enabled: true, festival: true, seasonal: true };

@@ -47,7 +47,7 @@ function makeRuntime({ moves, pickResult }) {
         greetAfterMoveRef: { current: false },
         fxRef: { current: null },
     };
-    const calls = { playNext: [] };
+    const calls = { playNext: [], positions: [] };
     const deps = {
         react: fakeReact(),
         ...refs,
@@ -86,7 +86,7 @@ function makeRuntime({ moves, pickResult }) {
         pickFrom: () => pickResult,
         playNext: (anim, once) => calls.playNext.push({ anim, once }),
         randomInt: () => 150,
-        setCustomPos: () => {},
+        setCustomPos: (pos) => calls.positions.push(pos),
         setFacing: () => {},
         setHide: () => {},
         setPeek: () => {},
@@ -135,4 +135,87 @@ test('成功规划时保留计划并播放移动动画（修复不能误伤正�
     assert.equal(calls.playNext[0].anim, 'floating_steps');
     assert.equal(calls.playNext[0].once, true);
     assert.ok(refs.pendingMoveRef.current, '成功路径必须保留计划（位置驱动要靠它）');
+    assert.equal(refs.pendingMoveRef.current.anim, 'floating_steps', '计划必须绑定目标动画 id');
+});
+
+test('移动动画失败后回滚计划，行为链可以重新规划并播放', () => {
+    const { rt, refs, calls } = makeRuntime({
+        moves: ['floating_steps'],
+        pickResult: 'floating_steps',
+    });
+    assert.equal(rt.tryPlanMove(), true);
+    assert.ok(refs.pendingMoveRef.current);
+    // 模拟 player 的 error 回调：ended 收到失败动画 id → cancelPendingMoveFor
+    rt.cancelPendingMoveFor('floating_steps');
+    assert.equal(refs.pendingMoveRef.current, null);
+    // 再次规划必须真正播放新动画，而不是因悬挂计划直接 return true
+    assert.equal(rt.tryPlanMove(), true);
+    assert.equal(calls.playNext.length, 2, '回滚后应重新播放移动动画');
+    assert.equal(refs.pendingMoveRef.current.anim, 'floating_steps');
+    // 不匹配的动画 id 不应误清计划
+    rt.cancelPendingMoveFor('other_anim');
+    assert.ok(refs.pendingMoveRef.current);
+});
+
+test('仅目标动画就绪才启动位移；其他动画就绪会回滚计划（不滑步）', () => {
+    const { rt, refs } = makeRuntime({
+        moves: ['floating_steps'],
+        pickResult: 'floating_steps',
+    });
+    const frames = [];
+    const prevRaf = globalThis.requestAnimationFrame;
+    globalThis.requestAnimationFrame = (fn) => {
+        frames.push(fn);
+        return frames.length;
+    };
+    try {
+        assert.equal(rt.tryPlanMove(), true);
+        // 待机动画先就绪：不能拿待机动画的时长驱动位移
+        rt.startDriveFor({ duration: 10, currentTime: 0 }, 'breathing');
+        assert.equal(refs.pendingMoveRef.current, null, '动画不匹配必须回滚计划');
+        assert.equal(refs.moveRef.current, null, '不应启动位移驱动');
+        assert.equal(frames.length, 0);
+
+        assert.equal(rt.tryPlanMove(), true);
+        rt.startDriveFor({ duration: 10, currentTime: 0 }, 'floating_steps');
+        assert.equal(refs.pendingMoveRef.current, null);
+        assert.notEqual(refs.moveRef.current, null, '目标动画就绪应启动位移驱动');
+        assert.equal(frames.length, 1);
+    } finally {
+        if (prevRaf === undefined) delete globalThis.requestAnimationFrame;
+        else globalThis.requestAnimationFrame = prevRaf;
+    }
+});
+
+test('视频缓冲卡住（currentTime 不变且 paused=false）也会在约 20 帧后收尾', () => {
+    const { rt, refs, calls } = makeRuntime({
+        moves: ['floating_steps'],
+        pickResult: 'floating_steps',
+    });
+    const frames = [];
+    const prevRaf = globalThis.requestAnimationFrame;
+    const prevCancel = globalThis.cancelAnimationFrame;
+    globalThis.requestAnimationFrame = (fn) => {
+        frames.push(fn);
+        return frames.length;
+    };
+    globalThis.cancelAnimationFrame = () => {};
+    try {
+        assert.equal(rt.tryPlanMove(), true);
+        const el = { duration: 10, currentTime: 1, paused: false, readyState: 1 };
+        rt.startDrive(el);
+        assert.notEqual(refs.moveRef.current, null);
+        for (let i = 0; i < 25; i += 1) {
+            const next = frames.shift();
+            if (!next) break;
+            next();
+        }
+        assert.equal(refs.moveRef.current, null, '卡住的移动驱动必须收尾并清空 moveRef');
+        assert.ok(calls.positions.length > 0, '应按当前进度提交位置');
+    } finally {
+        if (prevRaf === undefined) delete globalThis.requestAnimationFrame;
+        else globalThis.requestAnimationFrame = prevRaf;
+        if (prevCancel === undefined) delete globalThis.cancelAnimationFrame;
+        else globalThis.cancelAnimationFrame = prevCancel;
+    }
 });

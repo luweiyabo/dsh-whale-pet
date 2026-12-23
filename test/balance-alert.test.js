@@ -289,6 +289,24 @@ test('套餐额度提醒支持周/月/年独立阈值，年阈值未配置时沿
     );
 });
 
+test('钱包合并使用 Map：__proto__ / constructor 币种不会污染原型', () => {
+    const result = mergeWalletBalances(
+        [
+            { currency: '__proto__', balance: '5.00' },
+            { currency: 'constructor', balance: '2.00' },
+            { currency: 'CNY', balance: '1.00' },
+        ],
+        [{ currency: 'CNY', balance: '0.50' }]
+    );
+    assert.equal(Object.prototype.normal, undefined, 'Object.prototype 不能被写入');
+    assert.equal(Object.prototype.bonus, undefined);
+    assert.equal(Object.hasOwn(Object.prototype, 'constructor'), true);
+    assert.equal(typeof Object.prototype.constructor, 'function', 'constructor 不能被覆盖');
+    const cny = result.find((item) => item.currency === 'CNY');
+    assert.deepEqual(cny, { currency: 'CNY', total: '1.5', normal: '1', bonus: '0.5' });
+    assert.ok(result.some((item) => item.currency === '__proto__'));
+});
+
 test('套餐额度提醒文案：窗口名走词条，剩余百分比向下取整', () => {
     const t = (key) =>
         ({

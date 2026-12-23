@@ -4,7 +4,9 @@ const INTENTS = new Set(['IDLE', 'WORKING', 'CODING', 'READING', 'RESEARCHING', 
 const KINDS = new Set(['session_start', 'prompt', 'model_start', 'model_end', 'tool_start', 'tool_end', 'waiting', 'done', 'error', 'interrupt', 'session_end', 'heartbeat', 'snapshot']);
 const BRIDGE_SESSION = '__dsh_bridge__';
 const UNKNOWN_AFTER = 120_000;
-const BRIDGE_TIMEOUT = 45_000;
+// 隐藏页面超过 5 分钟后 Chromium 会把 10s 心跳节流到约 60s 一次；超时必须
+// 大于该间隔，否则正常后台运行的 DSH 页面会被误判为断线。
+const BRIDGE_TIMEOUT = 90_000;
 const ERROR_DISPLAY = 5_000;
 const MIN_DISPLAY = 1_200;
 const MAX_SESSIONS = 128;
@@ -71,6 +73,9 @@ export function createActivityStore() {
       (!bridge.lastSeen || bridge.endedAt >= bridge.lastSeen || now - bridge.lastSeen > BRIDGE_TIMEOUT);
     const turns = [...session.turns.values()];
     const active = turns.filter(turn => turn.active && !turn.closed);
+    // 同一会话可能因旧版钩子/丢帧残留多个 active 回合（如子代理父子 turnId 混用）。
+    // 只要还有活跃回合在持续上报，就不能因另一个已静默的回合把整个会话判 unknown。
+    const activeStale = active.length > 0 && active.every(turn => turn.unknown || now - turn.lastSeen > UNKNOWN_AFTER);
     const errors = turns.filter(turn => turn.errorUntil > now);
     const waiting = active.filter(turn => turn.waits.size);
     let intent = 'IDLE';
@@ -95,7 +100,7 @@ export function createActivityStore() {
     }
     // Heartbeats prove transport liveness, not task completion or activity.
     if (!errors.length && !session.endedAt &&
-      (session.unknown || (!waiting.length && active.some(turn => turn.unknown || now - turn.lastSeen > UNKNOWN_AFTER)) ||
+      (session.unknown || (!waiting.length && activeStale) ||
         (!active.length && now - session.lastSeen > UNKNOWN_AFTER))) {
       status = 'unknown';
       intent = 'IDLE';
@@ -273,7 +278,11 @@ export function createActivityStore() {
         turn.active = event.intent !== 'IDLE';
         turn.waits.clear();
         if (event.intent === 'WAITING_USER') turn.waits.set('__turn__', at);
-        if (event.intent === 'ERROR' && turn.intent === 'ERROR' && turn.errorAt) break;
+        if (event.intent === 'ERROR' && turn.intent === 'ERROR' && turn.errorAt) {
+          // 连续 ERROR snapshot 也要延长错误展示窗口，不能提前 break
+          turn.errorUntil = Math.max(turn.errorUntil, at + ERROR_DISPLAY);
+          break;
+        }
         turn.intent = event.intent;
         if (!turn.active) turn.tools.clear();
         if (event.intent !== 'ERROR') break;

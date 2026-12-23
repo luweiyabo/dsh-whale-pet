@@ -181,6 +181,13 @@ function startBridge(api) {
         void flush();
     }, HEARTBEAT_MS);
 
+    // 页面回到前台立即补发一次心跳与快照，不等被节流的下一次 interval
+    function onVisible() {
+        if (stopped || document.visibilityState !== 'visible') return;
+        if (leader) for (const [id, record] of sessions) queue(id, record);
+        void flush();
+    }
+
     function disconnect() {
         if (stopped) return;
         stopped = true;
@@ -188,6 +195,7 @@ function startBridge(api) {
         clearInterval(heartbeat);
         clearTimeout(requestTimer);
         window.removeEventListener('pagehide', disconnect);
+        document.removeEventListener('visibilitychange', onVisible);
         // keepalive permits normal tab-close delivery; lease expiry is the fallback.
         void fetch(ROUTE, {
             method: 'POST', credentials: 'same-origin', keepalive: true,
@@ -196,6 +204,7 @@ function startBridge(api) {
         }).catch(() => {});
     }
     window.addEventListener('pagehide', disconnect);
+    document.addEventListener('visibilitychange', onVisible);
     void flush();
     return disconnect;
 }

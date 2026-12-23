@@ -19,6 +19,7 @@ export function createBehaviorChain(deps) {
         pickFrom,
         playNext,
         playing,
+        playingRef,
         prefersReducedMotion,
         showBubble,
         situationalPool,
@@ -47,6 +48,9 @@ export function createBehaviorChain(deps) {
         var b = (cfgRef.current && cfgRef.current.behavior) || DEFAULT_CONFIG.behavior;
         var acts = (cfgRef.current && cfgRef.current.pools && cfgRef.current.pools.acts) || ACTS;
         var moves = (cfgRef.current && cfgRef.current.pools && cfgRef.current.pools.moves) || MOVES;
+        // 长期事件订阅闭包会持有首次渲染的 pickNext；通过 ref 读取当前动画，
+        // 避免用过期 anim 做排除（可能连续抽中同一动作）
+        var playingNow = (playingRef && playingRef.current) || playing;
         var roll = Math.random();
         if (roll < b.idleProb) {
             // 低频闲聊气泡（25%；统计开关开启时不显示）
@@ -63,7 +67,7 @@ export function createBehaviorChain(deps) {
             playNext(TURN, true);
         } else if (roll < b.idleProb + b.turnProb + b.actProb) {
             // 动作池为空/全悬空/仅剩当前动画时回落待机（避免播空 URL 卡死）
-            playNext(pickFrom(situationalActs(acts), playing.anim) || IDLE, true);
+            playNext(pickFrom(situationalActs(acts), playingNow.anim) || IDLE, true);
         } else {
             // 移动概率：先试"走向光标附近"（FOLLOW_CHANCE 比例），再朝 facing
             // 漫游；空间不够/配置移动池为空则回退随机动作。
@@ -72,7 +76,7 @@ export function createBehaviorChain(deps) {
                 if (Math.random() < FOLLOW_CHANCE && tryFollowPointer()) return;
                 if (tryPlanMove()) return;
             }
-            playNext(pickFrom(situationalActs(acts), playing.anim) || IDLE, true);
+            playNext(pickFrom(situationalActs(acts), playingNow.anim) || IDLE, true);
         }
     };
 

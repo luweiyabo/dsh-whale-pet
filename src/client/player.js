@@ -159,10 +159,12 @@ export function createPlayer({
                 // IDLE→error→IDLE 无限递归）。下次任何播放调用都能恢复。
                 var onError = () => {
                     el.removeEventListener('error', onError);
+                    el.removeEventListener(readyEvent, onReadyHandler);
                     if (!pendingRef.current || pendingRef.current.gen !== gen) return;
                     pendingRef.current = null;
                     failedAnims.set(anim, Date.now());
-                    if (anim !== IDLE && endedRef.current) endedRef.current();
+                    // 把失败的动画 id 交给调用方：移动计划需按目标动画回滚
+                    if (anim !== IDLE && endedRef.current) endedRef.current(anim);
                 };
                 el.addEventListener('error', onError);
                 // 视频已缓存就绪（readyState>=2）时立即触发

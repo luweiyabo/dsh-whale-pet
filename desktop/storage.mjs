@@ -4,7 +4,8 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 
 const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
+// Windows 设备名按第一个点之前的部分判定：con.txt / con.txt.webm 都是保留名
+const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i;
 
 export async function createStorage(dataDir) {
   const actionsDir = path.join(dataDir, 'actions');
@@ -34,6 +35,10 @@ export async function createStorage(dataDir) {
       for (const k of ['visible', 'fx', 'bubbles']) if (typeof p[k] === 'boolean') next.pet[k] = p[k];
       if (Number.isFinite(p.size)) next.pet.size = Math.min(800, Math.max(200, Math.round(p.size)));
       if (['bottom-left', 'bottom-right', 'top-left', 'top-right'].includes(p.position)) next.pet.position = p.position;
+      // 拖拽后的比例坐标（0..1）与"回家"重置值 -1；渲染层据此恢复位置
+      for (const k of ['posX', 'posY']) {
+        if (Number.isFinite(p[k]) && (p[k] === -1 || (p[k] >= 0 && p[k] <= 1))) next.pet[k] = p[k];
+      }
       if (p.behavior && typeof p.behavior === 'object' && !Array.isArray(p.behavior)) {
         next.pet.behavior = { ...next.pet.behavior };
         for (const [k, v] of Object.entries(p.behavior)) {

@@ -7,7 +7,9 @@ const name = 'whale-pet-desktop-bridge';
 const inject = ['webServer'];
 const ROUTE = '/whale-pet-desktop/api/bridge';
 const BRIDGE_SESSION = '__dsh_bridge__';
-const LEASE_MS = 30000;
+// 页面隐藏超过 5 分钟后心跳可能被节流到约 60s 一次；租约需大于该间隔，
+// 并与桌面端 BRIDGE_TIMEOUT（90s）对齐，避免后台 DSH 页面被误判离线。
+const LEASE_MS = 90000;
 const MAX_BODY = 65536;
 const MAX_SESSIONS = 256;
 const INTENTS = new Set([
