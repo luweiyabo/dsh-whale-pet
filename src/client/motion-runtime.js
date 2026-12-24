@@ -12,6 +12,8 @@ export function useMotionRuntime(deps) {
         BOUNCE_TANGENTIAL,
         CLICK_MOVE_MIN_PX,
         FLING,
+        FLING_START_SEC,
+        FLING_STANDUP_SEC,
         FOLLOW_MIN_PX,
         FOLLOW_STOP_PX,
         GROUND_FRICTION_TAU,
@@ -37,6 +39,8 @@ export function useMotionRuntime(deps) {
         corner,
         customPosRef,
         facingRef,
+        flingControlRef,
+        flingSpinRate,
         fxBounce,
         fxCoast,
         fxRef,
@@ -292,6 +296,9 @@ export function useMotionRuntime(deps) {
             var el = fxRef.current;
             if (el) el.style.transform = '';
             fxSettle(); // 滑行落定回弹
+            // 球停稳即切到起立/恢复段，让“旋转结束后起立”与物理停下同步。
+            var ctrl = flingControlRef && flingControlRef.current;
+            if (ctrl && typeof ctrl.standUp === 'function') ctrl.standUp();
             setCustomPos({ rx: cur.cx / window.innerWidth, ry: cur.cy / window.innerHeight });
             // 变球视频尚未播完时保持当前动画；由 ended 回调在自然结尾切回待机。
             if (animRef.current !== FLING) playNext(IDLE, false);
@@ -354,6 +361,21 @@ export function useMotionRuntime(deps) {
                 livePosRef.current = { left: left, top: top };
             }
             fxCoast(vx, vy); // 滑行沿速度方向轻微拉伸（fx 关闭时为空操作）
+            // 变球阶段与节奏同步：成型后旋转倍速随物理速度衰减；若旋转段先播完，
+            // 就按“旋转结束”落定并进入起立段（避免站着或旋转过头还继续滑）。
+            var ctrl = flingControlRef && flingControlRef.current;
+            if (ctrl) {
+                var t = typeof ctrl.time === 'function' ? ctrl.time() : 0;
+                if (t >= FLING_START_SEC) {
+                    if (t >= FLING_STANDUP_SEC) {
+                        settle();
+                        return;
+                    }
+                    if (typeof ctrl.setRate === 'function') {
+                        ctrl.setRate(flingSpinRate(Math.hypot(vx, vy)));
+                    }
+                }
+            }
             if (Math.hypot(vx, vy) > INERTIA_STOP_SPEED) {
                 cur.raf = requestAnimationFrame(step);
             } else {

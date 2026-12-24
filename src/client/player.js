@@ -44,6 +44,9 @@ export function createPlayer({
     IDLE,
     FLING,
     FLING_START_SEC,
+    FLING_FORM_START_SEC,
+    FLING_STANDUP_SEC,
+    FLING_FORM_RATE,
     failedAnims,
     MOVE_FALLBACK_DURATION,
     STATIC_ONCE_SEC,
@@ -64,7 +67,7 @@ export function createPlayer({
     // 都被移除 is-front 而全部透明（宠物消失）。
     //
     // endedRef：一次性动画播完的回调（随渲染更新，play 时取最新引用）。
-    function useVideoLayer(videoARef, videoBRef, endedRef) {
+    function useVideoLayer(videoARef, videoBRef, endedRef, flingControlRef) {
         var frontRef = useRef(0); // 当前显示：0=A, 1=B
         var pendingRef = useRef(null); // 加载中的 {anim, once, gen}
         var genRef = useRef(0); // 切换代数
@@ -88,20 +91,32 @@ export function createPlayer({
                     return;
                 }
 
+                // 任何切换都先失效上一段变球的阶段控制，避免惯性运行时操作旧元素。
+                if (flingControlRef) flingControlRef.current = null;
                 el.dataset.anim = anim;
                 el.src = animUrl(anim);
-                // 变球动作直接从完整球形开始，但不裁剪、不循环，播放到自然结尾。
-                // 复用双缓冲 video 播放其他动作前必须清掉专用处理器。
+                // 变球动作从蹲下变球段开始，按阶段控制节奏，不裁剪、不循环，
+                // 播放到自然结尾。复用双缓冲 video 播放其他动作前必须清掉专用处理器。
                 el.loop = !once;
                 el.playbackRate = 1;
                 el.onloadedmetadata =
                     anim === FLING
                         ? () => {
-                              // 等待定位到球形关键帧后再切入前景，避免短暂闪现人物站姿。
-                              el.currentTime = Math.min(FLING_START_SEC, Math.max(0, el.duration - 0.1));
+                              // 等待定位到变球段起点后再切入前景，避免短暂闪现人物站姿。
+                              el.playbackRate = FLING_FORM_RATE;
+                              el.currentTime = Math.min(FLING_FORM_START_SEC, Math.max(0, el.duration - 0.1));
                           }
                         : null;
-                el.ontimeupdate = null;
+                el.ontimeupdate =
+                    anim === FLING
+                        ? () => {
+                              // 变球段结束进入旋转段：若运动运行时尚未接管倍速，
+                              // 交回 1x 旋转节奏（运行时随后会按速度调整）。
+                              if (el.currentTime >= FLING_START_SEC && el.playbackRate === FLING_FORM_RATE) {
+                                  el.playbackRate = 1;
+                              }
+                          }
+                        : null;
                 el.muted = true;
                 el.autoplay = true;
                 el.playsInline = true;
@@ -132,6 +147,27 @@ export function createPlayer({
                     frontRef.current = frontRef.current === 0 ? 1 : 0;
                     pendingRef.current = null;
                     failedAnims.delete(anim); // 加载成功：解除失败冷却（文件恢复后立即可用）
+                    if (anim === FLING) {
+                        // 从蹲下变球段起播；成型后由运行时的 setRate 接管旋转倍速。
+                        el.playbackRate = FLING_FORM_RATE;
+                        if (flingControlRef) {
+                            flingControlRef.current = {
+                                el: el,
+                                time: () => el.currentTime || 0,
+                                setRate: (rate) => {
+                                    if (el.playbackRate !== rate) el.playbackRate = rate;
+                                },
+                                standUp: () => {
+                                    // 球停稳：跳过剩余旋转，直接进入起立/恢复段。
+                                    el.ontimeupdate = null;
+                                    if (el.playbackRate !== 1) el.playbackRate = 1;
+                                    if (el.currentTime < FLING_STANDUP_SEC) {
+                                        el.currentTime = FLING_STANDUP_SEC;
+                                    }
+                                },
+                            };
+                        }
+                    }
                     // 后台标签页（document.hidden）时不续播：外层 effect 只在状态翻转时
                     // 暂停一次，而这里每次新动画就绪都是无条件 play()，会绕过那次暂停，
                     // 让后台继续解码（正是该 effect 要避免的 CPU/GPU 占用）。
@@ -162,6 +198,9 @@ export function createPlayer({
                     el.removeEventListener(readyEvent, onReadyHandler);
                     if (!pendingRef.current || pendingRef.current.gen !== gen) return;
                     pendingRef.current = null;
+                    if (flingControlRef && flingControlRef.current && flingControlRef.current.el === el) {
+                        flingControlRef.current = null;
+                    }
                     failedAnims.set(anim, Date.now());
                     // 把失败的动画 id 交给调用方：移动计划需按目标动画回滚
                     if (anim !== IDLE && endedRef.current) endedRef.current(anim);
@@ -178,6 +217,7 @@ export function createPlayer({
         play.reset = useCallback(() => {
             pendingRef.current = null;
             genRef.current += 1;
+            if (flingControlRef) flingControlRef.current = null;
         }, []);
         return play;
     }
