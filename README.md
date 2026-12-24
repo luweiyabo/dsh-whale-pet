@@ -1,7 +1,7 @@
 # Before / After evidence — 拖拽抛动到停下的节奏与「变成球」动作阶段同步
 
-- **Before（基线）**：`f7fec9c`（v0.4.1 + PR #15 的惯性撞边反弹修复；`lib/client.js` 构建产物）
-- **After（本次改动）**：`9fcf7b5`（代码提交 `f2624e2`，含重新构建的 `lib/client.js`）
+- **Before（基线）**：`f7fec9c`（v0.4.1 + PR #15 的惯性撞边反弹修复；代码树与合并后的 main `c62f0c0` 一致；`lib/client.js` 构建产物）
+- **After（本次改动）**：`cf50603`（代码提交 `00ba134`；已 rebase 到 main `c62f0c0`，捕获时所用 client bundle 内容与当前一致）
 - 关联分支：`agent/sync-throw-animation-cb4d9387ba98`
 - 关联 PR：见该分支上的 PR
 
