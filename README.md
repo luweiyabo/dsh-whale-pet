@@ -339,6 +339,9 @@ DSH_WEB_URL=http://127.0.0.1:62704 npm run test:e2e
 - [`materials/references/`](https://github.com/luweiyabo/dsh-whale-pet/tree/main/materials/references)：角色首帧与视觉参考图
 - [`materials/videos/`](https://github.com/luweiyabo/dsh-whale-pet/tree/main/materials/videos)：AI 生成的源 MP4（仅用于溯源和再处理，不参与运行时播放）
 - [`materials/prompts/`](https://github.com/luweiyabo/dsh-whale-pet/tree/main/materials/prompts)：动画生成提示词
+- [`scripts/process-ai-animations.mjs`](https://github.com/luweiyabo/dsh-whale-pet/blob/main/scripts/process-ai-animations.mjs)：从 `materials/videos/` 的源 MP4 重新生成自制 AI 动作的透明 WebM、Safari 静态帧和预览 GIF
+
+4 个自制动作（`arrival_wave` 原地挥手打招呼、`attentive_listening` 侧耳倾听、`target_point_run` 预备姿势奔跑、`turn_into_ball` 变成球）可复现再生成：装好 `ffmpeg` 后执行 `node scripts/process-ai-animations.mjs`。脚本按 HSV 绿幕判定抠像、反解半透明边缘并去绿溢色、按标准站姿归一化，并让首尾帧统一收口到 [`materials/references/first-frame-transparent.png`](https://github.com/luweiyabo/dsh-whale-pet/blob/main/materials/references/first-frame-transparent.png)，同时刷新静态帧与预览 GIF；替换资源后需递增 `src/client/animations.js` 中对应的 `BUILTIN_ASSET_REVISIONS`。
 
 欢迎提交 [Issue](https://github.com/luweiyabo/dsh-whale-pet/issues) 或 [Pull Request](https://github.com/luweiyabo/dsh-whale-pet/pulls)。提交前请确认测试通过，并避免把 API Key、私有配置或大体积源视频提交到仓库。
 

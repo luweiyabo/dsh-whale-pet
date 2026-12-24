@@ -901,10 +901,10 @@ export function createAnimationCatalog() {
     var customById = {};
     // 同路径替换过的内置资源需带版本号，避免浏览器继续播放旧缓存。
     var BUILTIN_ASSET_REVISIONS = {
-        target_point_run: '20260823-1',
-        arrival_wave: '20260823-1',
-        attentive_listening: '20260823-1',
-        turn_into_ball: '20260826-1',
+        target_point_run: '20261224-1',
+        arrival_wave: '20261224-1',
+        attentive_listening: '20261224-1',
+        turn_into_ball: '20261224-1',
     };
     /** 批量更新自定义动作注册表（来自 /whale-pet/api/actions 的 actions 数组） */
     var setCustomAnims = (list) => {
@@ -949,7 +949,15 @@ export function createAnimationCatalog() {
     var staticFrameUrl = (id) => {
         var a = ANIM_BY_ID[id];
         if (!a) return '/whale-pet/poster/idle.png';
-        return '/whale-pet/static/' + a.category + '/' + a.id + '.webp';
+        var revision = BUILTIN_ASSET_REVISIONS[id];
+        return (
+            '/whale-pet/static/' +
+            a.category +
+            '/' +
+            a.id +
+            '.webp' +
+            (revision ? '?v=' + encodeURIComponent(revision) : '')
+        );
     };
     // id → 显示名（UI 用）；自定义动作显示文件名；未知 id 原样返回
     var animName = (id) => {
