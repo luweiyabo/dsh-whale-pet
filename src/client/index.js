@@ -1,7 +1,12 @@
 import { createAnimationCatalog } from './animations.js';
 import ALL_LOCALES from './locales/index.js';
 import { createActivitySystem } from './activity.js';
-import { createRemoteSessionGetter, createSettingsGetter, resolveHostApi } from './host-api.js';
+import {
+    createRemoteSessionGetter,
+    createSettingsGetter,
+    getAssociatedService,
+    resolveHostApi,
+} from './host-api.js';
 import {
     addUsage,
     emptyUsage,
@@ -859,7 +864,7 @@ window.__ModuleLoader__.load({
             if (modern) {
                 // 0.2.0：remote.session 等子服务需在「已注入 remote」的上下文里访问
                 // （官方客户端一律用 ctx.remote.session）。用 ctx.inject 等待 remote/
-                // sessions/uiSession 就绪后挂载；1.5s 兜底用原 ctx 挂载，保证桌宠出现。
+                // sessions 就绪后挂载；1.5s 兜底用原 ctx 挂载，保证桌宠出现。
                 if (servicesReady()) return mount(ctx, config);
                 let mounted = false;
                 const doMount = (readyCtx) => {
@@ -869,13 +874,25 @@ window.__ModuleLoader__.load({
                 };
                 try {
                     if (typeof ctx.inject === 'function') {
-                        // 官方同款：点号命名空间必须作为依赖注入，之后 ctx.remote.session 才可访问。
-                        ctx.inject(['remote', 'remote.session', 'remote.settings', 'sessions'], (readyCtx) =>
-                            doMount(readyCtx)
-                        );
+                        // 0.4.0-alpha.1 起关联子服务键名由 `remote.session` 改为
+                        // `remote:session`（0.3.x 只认点号）。这里不在 inject 依赖里
+                        // 写死任一键名：只注入非关联的 remote / sessions，再按
+                        // 「冒号优先、点号兜底」轮询关联子服务就绪后挂载。
+                        ctx.inject(['remote', 'sessions'], (readyCtx) => {
+                            const waitForNamespaces = () => {
+                                if (mounted) return;
+                                if (
+                                    getAssociatedService(readyCtx, 'remote', 'session') &&
+                                    getAssociatedService(readyCtx, 'remote', 'settings')
+                                )
+                                    return doMount(readyCtx);
+                                setTimeout(waitForNamespaces, 100);
+                            };
+                            waitForNamespaces();
+                        });
                     }
                 } catch (e) {
-                    console.error('[whale-pet] ctx.inject(remote.*) failed:', e);
+                    console.error('[whale-pet] ctx.inject(remote, sessions) failed:', e);
                 }
                 setTimeout(() => doMount(ctx), 1500);
                 return;
@@ -915,33 +932,16 @@ window.__ModuleLoader__.load({
                 }
             };
             // 0.3.0：sessionStatus 从 uiSession 上的普通属性变成独立的 Cordis 子服务
-            // （服务名 'uiSession.sessionStatus'，由 client-ui-session-status 提供）。
+            // （0.3.x 服务名 'uiSession.sessionStatus'，0.4.0-alpha.1 起为
+            // 'uiSession:sessionStatus'，由 client-ui-session-status 提供）。
             // 属性访问要过 inject 守卫，而客户端半侧只注入 slots，直接读会抛
             // `cannot get property "uiSession.sessionStatus" without inject`，
-            // 并让 shell.overlay 条目整条崩溃（桌宠消失）。这里按服务名惰性注入取值，
-            // 旧宿主（0.2.x 及更早）没有该服务名时回落到 uiSession 属性。
-            var sessionStatusService = null;
-            if (typeof ctx.inject === 'function') {
-                try {
-                    ctx.inject(['uiSession.sessionStatus'], (ready) => {
-                        try {
-                            var sub =
-                                ready && typeof ready.get === 'function'
-                                    ? ready.get('uiSession.sessionStatus')
-                                    : ready && ready.uiSession
-                                      ? ready.uiSession.sessionStatus
-                                      : undefined;
-                            sessionStatusService = sub || null;
-                        } catch (e) {
-                            sessionStatusService = null;
-                        }
-                    });
-                } catch (e) {
-                    /* 旧宿主没有该服务名 */
-                }
-            }
+            // 并让 shell.overlay 条目整条崩溃（桌宠消失）。这里按服务名惰性读取
+            // （冒号优先、点号兜底），旧宿主（0.2.x 及更早）没有该服务名时回落到
+            // uiSession 属性。
             var readSessionStatus = () => {
-                if (sessionStatusService) return sessionStatusService;
+                var sub = getAssociatedService(ctx, 'uiSession', 'sessionStatus');
+                if (sub) return sub;
                 var ui = readUiSession();
                 if (!ui) return undefined;
                 try {
@@ -952,12 +952,8 @@ window.__ModuleLoader__.load({
                 }
             };
             // remote.account 只做软获取：未安装账户插件/非 owner 时不能阻塞挂载。
-            var remoteAccount = undefined;
-            try {
-                remoteAccount = ctx.get('remote.account');
-            } catch (e) {
-                remoteAccount = undefined;
-            }
+            // 0.4.0-alpha.1 起关联子服务键名为 remote:account，旧宿主为 remote.account。
+            var remoteAccount = getAssociatedService(ctx, 'remote', 'account');
             if (!remoteAccount && remoteSvc) {
                 try {
                     remoteAccount = remoteSvc.account;

@@ -2,6 +2,17 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [未发布]
+
+### 兼容
+
+- 适配 DSH 0.4.0-alpha.1：`engines.dsh` 增加 `^0.4.0-alpha.1`，修复在 0.4.0-alpha.1 上安装时因兼容范围不含 0.4 预发布版而被拒绝、插件行被禁用的问题。
+- Cordis 关联服务键名按 0.4 的冒号写法（`remote:session` / `remote:settings` / `remote:account` / `uiSession:sessionStatus`）优先读取，旧宿主（0.1–0.3）继续按点号键兜底，不再依赖 0.4.x 的过渡兼容层。
+
+### 修复
+
+- 行为链推迟到位移运行时（`motionRuntime`）解构之后创建，修复首次渲染捕获尚未赋值的 `tryFollowPointer` / `tryPlanMove` 后，待机动画播完进入移动分支时抛 `tryFollowPointer is not a function`、桌宠不再推进的问题（DSH 0.4.0-alpha.1 实测中发现）。
+
 ## [0.4.0] - 2026-12-20
 
 ### 新增

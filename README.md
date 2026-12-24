@@ -235,8 +235,8 @@ dsh-whale-pet 是一个面向 [DeepSeek Harness](https://github.com/deepseek-ai/
 | 项目 | 要求 |
 |---|---|
 | 插件本身 | `@luweiyabo/dsh-whale-pet` 0.3.x（以 npm `latest` 为准；`dsh plugin ... add` 默认安装最新版） |
-| DeepSeek Harness | `^0.1.0-rc.6 \|\| ^0.1.2-rc.1 \|\| ^0.2.0-rc.2 \|\| ^0.2.2-rc.1 \|\| ^0.3.0-rc.1`（`package.json` 的 `engines.dsh`，DSH 按它判定兼容；已在 0.3.0-rc.1 的 Web profile 实测） |
-| Node.js | `^22.19.0 \|\| >=24.0.0`（插件 `engines.node`，只是 npm 安装提示）；**DSH 0.3.0 自身要求 Node 24.22.3+（24.x）或 26.13.1+**，实际以 DSH 的 `engines.node` 为准 |
+| DeepSeek Harness | `^0.1.0-rc.6 \|\| ^0.1.2-rc.1 \|\| ^0.2.0-rc.2 \|\| ^0.2.2-rc.1 \|\| ^0.3.0-rc.1 \|\| ^0.4.0-alpha.1`（`package.json` 的 `engines.dsh`，DSH 按它判定兼容；已在 0.4.0-alpha.1 的 Web profile 实测） |
+| Node.js | `^22.19.0 \|\| >=24.0.0`（插件 `engines.node`，只是 npm 安装提示）；**DSH 0.3.0 与 0.4.0 自身要求 Node 24.22.3+（24.x）或 26.13.1+**，实际以 DSH 的 `engines.node` 为准 |
 | pnpm | 可在命令行中使用；`dsh plugin` 会把插件管理命令转发给 pnpm |
 
 ### 从 npm 安装

@@ -911,30 +911,6 @@ export function createWhalePet(deps) {
         var play = staticMode ? staticLayer.play : videoPlay;
         var staticAnim = staticLayer.anim;
 
-        // ---- 行为链（待机/转向/动作/移动的概率调度）在 behavior-chain.js ----
-        var behaviorChain = createBehaviorChain({
-            ACTS,
-            BUBBLES,
-            DEFAULT_CONFIG,
-            FOLLOW_CHANCE,
-            IDLE,
-            MOVES,
-            TURN,
-            animEntry,
-            cfgRef,
-            localeNowRef,
-            pickFrom,
-            playNext,
-            playing,
-            playingRef,
-            prefersReducedMotion,
-            showBubble,
-            situationalPool,
-            tryFollowPointer,
-            tryPlanMove,
-        });
-        var { pickNext } = behaviorChain;
-
         // ---- 状态驱动播放：playing 一变就切换视频 ----
         useEffect(() => {
             play(playing.anim, playing.once, (el) => {
@@ -1485,6 +1461,33 @@ export function createWhalePet(deps) {
             tryFollowPointer,
             moveToRef,
         } = motionRuntime;
+
+        // ---- 行为链（待机/转向/动作/移动的概率调度）在 behavior-chain.js ----
+        // 必须在 motionRuntime 之后创建：上面解构出的 tryFollowPointer / tryPlanMove
+        // 首次渲染时若尚未赋值，行为链会在闭包里捕获 undefined，待机动画播完进入
+        // 移动分支时抛 `tryFollowPointer is not a function`（桌宠停止推进）。
+        var behaviorChain = createBehaviorChain({
+            ACTS,
+            BUBBLES,
+            DEFAULT_CONFIG,
+            FOLLOW_CHANCE,
+            IDLE,
+            MOVES,
+            TURN,
+            animEntry,
+            cfgRef,
+            localeNowRef,
+            pickFrom,
+            playNext,
+            playing,
+            playingRef,
+            prefersReducedMotion,
+            showBubble,
+            situationalPool,
+            tryFollowPointer,
+            tryPlanMove,
+        });
+        var { pickNext } = behaviorChain;
 
         // ---- 交互动效（倾斜/拖拽形变/弹跳）在 fx-runtime.js ----
         var fxRuntime = useFxRuntime({

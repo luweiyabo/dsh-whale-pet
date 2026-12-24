@@ -1,7 +1,10 @@
-// 运行时特性探测，兼容三个宿主世代：
+// 运行时特性探测，兼容四个宿主世代：
 //   - 0.1.0 旧版：connection.api 直接透传
 //   - 0.1.2     ：connection.rpc.call → settings/describe|update + sessions/remote/uiSession
 //   - 0.2.0     ：无 connection，设置走 typert Remote 子服务 remote.settings（惰性等待）
+//   - 0.4.0-alpha.1：Cordis 关联服务键名由 `.` 改为 `:`（remote:settings、remote:session、
+//                    remote:account、uiSession:sessionStatus）；属性访问保持点号。
+//                    旧点号在 0.4.x 仍静默兼容，但官方计划移除。
 // 会话活动订阅在任一具备 sessions.list + remote.session 的世代都接线。
 // 设置命名空间的最小面：describe + update 都在，才当作可用的设置服务。
 function isSettingsService(value) {
@@ -17,20 +20,33 @@ function settingsOf(getSettings) {
     }
 }
 
+// Cordis 关联子服务的服务名读取（remote:settings / remote.session 等）。
+// 0.4.0-alpha.1 起新键名是 `parent:child`；只认点号的 0.3.x 及更早宿主没有冒号键，
+// 0.4.x 则两种都接受。这里统一「冒号优先、点号兜底」，让同一份客户端 bundle
+// 在旧宿主与 0.4+ 上都读到同一个命名空间，且不依赖即将被移除的点号兼容层。
+export function getAssociatedService(ctx, parent, child) {
+    if (!ctx || typeof ctx.get !== 'function') return undefined;
+    for (const name of [parent + ':' + child, parent + '.' + child]) {
+        try {
+            const service = ctx.get(name);
+            if (service) return service;
+        } catch {
+            /* 旧宿主没有该键名，或 inject 守卫拒绝：继续试下一个 */
+        }
+    }
+    return undefined;
+}
+
 // remote.settings 的取法。0.2.2 起 remote 的子命名空间是 traced service：
 // 属性访问（ctx.remote.settings / ctx.get('remote').settings）会被转成
 // `ctx['remote.settings']` 并走 ctx 的 inject 守卫，客户端半侧没在 inject 里声明
 // remote.settings 时会抛 `cannot get property "remote.settings" without inject`。
-// 因此必须先试不需要注入的服务名读取，属性访问只作为旧宿主（0.2.0 及更早）的兜底，
-// 且属性访问抛错不能挡住服务名读取。
+// 因此必须先试不需要注入的服务名读取（0.4+ 用 remote:settings），属性访问只作为
+// 旧宿主（0.2.0 及更早）的兜底，且属性访问抛错不能挡住服务名读取。
 export function createSettingsGetter(ctx, remote) {
     return () => {
-        try {
-            const direct = ctx.get('remote.settings');
-            if (isSettingsService(direct)) return direct;
-        } catch {
-            /* 旧宿主没有该服务名 */
-        }
+        const direct = getAssociatedService(ctx, 'remote', 'settings');
+        if (isSettingsService(direct)) return direct;
         try {
             const fallback = remote ? remote.settings : undefined;
             if (isSettingsService(fallback)) return fallback;
@@ -41,17 +57,14 @@ export function createSettingsGetter(ctx, remote) {
     };
 }
 
-// remote.session 的取法（与 remote.settings 同规则）：先服务名、再属性访问兜底。
+// remote.session 的取法（与 remote.settings 同规则）：先服务名（0.4+ 用
+// remote:session，0.3.x 用 remote.session）、再属性访问兜底。
 // mount 时就固定一份快照会踩到和设置一样的时序问题——命名空间服务晚于挂载就绪时，
 // 事件流订阅会整个页面生命周期缺失；因此这里返回惰性取值函数。
 export function createRemoteSessionGetter(ctx, remote) {
     return () => {
-        try {
-            const direct = ctx.get('remote.session');
-            if (direct) return direct;
-        } catch {
-            /* 旧宿主没有该服务名 */
-        }
+        const direct = getAssociatedService(ctx, 'remote', 'session');
+        if (direct) return direct;
         try {
             return remote ? remote.session : undefined;
         } catch {
@@ -343,7 +356,8 @@ export function subscribeSessionActivity(
     emit,
     options = {}
 ) {
-    // 0.2.0：remote.session 经 ctx.get('remote.session') 服务名取得（见 resolveHostApi）；
+    // 0.2.0：remote.session 经服务名取得（0.3.x 为 remote.session，0.4+ 为 remote:session，
+    // 见 getAssociatedService / resolveHostApi）；
     // 取值函数在每次打开/重连时重新解析，避免挂载时快照为空的会话流永久缺失。
     const resolveFollow = () => {
         if (typeof getRemoteSession === 'function') {
@@ -378,10 +392,11 @@ export function subscribeSessionActivity(
     };
     // 0.1.2：uiSession.pendingInteractions（Map<id,{key,kind}>）。
     // 0.2.0：uiSession.sessionStatus（Map<id,{running,pendingInteraction:{key,kind}}>）。
-    // 0.3.0：sessionStatus 是独立子服务（uiSession.sessionStatus），经 uiSession 属性访问
-    // 会命中 Cordis 的 inject 守卫（"cannot get property ... without inject"）。先试注入
-    // 好的子服务，再回落到旧宿主的普通属性；任何一步抛错都按「不可用」处理，
-    // 不能让异常冒泡到 shell.overlay（会让整只桌宠崩溃）。
+    // 0.3.0：sessionStatus 是独立子服务（0.3.x 键名 uiSession.sessionStatus，
+    // 0.4+ 键名 uiSession:sessionStatus），经 uiSession 属性访问
+    // 会命中 Cordis 的 inject 守卫（"cannot get property ... without inject"）。先按
+    // 服务名读取（getSessionStatus，冒号优先、点号兜底），再回落到旧宿主的普通属性；
+    // 任何一步抛错都按「不可用」处理，不能让异常冒泡到 shell.overlay（会让整只桌宠崩溃）。
     const statusStoreOf = () => {
         if (typeof getSessionStatus === 'function') {
             try {
