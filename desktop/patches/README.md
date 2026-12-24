@@ -5,7 +5,7 @@
 ## Upstream Baseline
 
 - Upstream repository: `https://github.com/luweiyabo/dsh-whale-pet`
-- Baseline commit: `c568e18611bf07a64cbad852cebbf03e000d2180` (v0.4.0 + 代码审查修复 + DSH 0.4.0-alpha.1 兼容修复)
+- Baseline commit: `05f35a2c3fb21134675dd46f588ca869cfc4fce0` (v0.4.1 + 拖动变球惯性反弹修复)
 - Patched files (in temporary build directory only):
   - `src/client/behavior-chain.js`
   - `src/client/interactions.js`
