@@ -173,7 +173,7 @@ Contributions are welcome through [issues](https://github.com/luweiyabo/dsh-whal
 |---|---|
 | Click | Plays a head, body, or tail reaction; once selected, click the page to send the pet there |
 | Double-click | Plays “Blue Whale Appears” |
-| Drag | Moves the pet; a quick throw turns it into a ball and coasts, bouncing off screen edges |
+| Drag | Moves the pet; a quick throw curls it into a ball that spins with its coasting speed, bounces off screen edges, then stands up and recovers when it stops |
 | Right-click | Home, refresh balance, open settings, or hide |
 | Hover | The pet leans slightly toward the cursor (can be disabled in settings) |
 

@@ -34,6 +34,8 @@ import {
     GREET_ANIM,
     DRAG,
     FLING,
+    FLING_START_SEC,
+    FLING_STANDUP_SEC,
     WALK_ANIM,
     RUN_ANIM,
     RUN_DISTANCE_PX,
@@ -62,6 +64,7 @@ import {
     clickZoneIndex,
     estimateVelocity,
     characterCollisionBounds,
+    flingSpinRate,
     randomInt,
 } from './motion.js';
 
@@ -383,6 +386,9 @@ export function createWhalePet(deps) {
         var breatheRef = useRef(null); // CSS 动画层（呼吸/弹跳/落定）
         var videoARef = useRef(null); // 视频 A
         var videoBRef = useRef(null); // 视频 B
+        // 变球视频阶段控制器（player 在前景变球视频就绪时写入，惯性运行时读取）：
+        // 读取播放进度、按物理速度调整旋转倍速、落定时跳到起立恢复段。
+        var flingControlRef = useRef(null);
 
         // ---- 交互/异步读取用的 ref 镜像 ----
         var animRef = useRef(playing.anim);
@@ -906,7 +912,7 @@ export function createWhalePet(deps) {
         };
 
         // ---- 双缓冲层（Safari/iOS 上换成静态帧层，签名一致）----
-        var videoPlay = useVideoLayer(videoARef, videoBRef, endedRef);
+        var videoPlay = useVideoLayer(videoARef, videoBRef, endedRef, flingControlRef);
         var staticLayer = useStaticLayer(endedRef, () => !!pendingMoveRef.current);
         var play = staticMode ? staticLayer.play : videoPlay;
         var staticAnim = staticLayer.anim;
@@ -1424,6 +1430,8 @@ export function createWhalePet(deps) {
             BOUNCE_TANGENTIAL,
             CLICK_MOVE_MIN_PX,
             FLING,
+            FLING_START_SEC,
+            FLING_STANDUP_SEC,
             FOLLOW_MIN_PX,
             FOLLOW_STOP_PX,
             GROUND_FRICTION_TAU,
@@ -1449,6 +1457,8 @@ export function createWhalePet(deps) {
             corner,
             customPosRef,
             facingRef,
+            flingControlRef,
+            flingSpinRate,
             fxBounce,
             fxCoast,
             fxRef,

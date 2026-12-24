@@ -184,7 +184,9 @@ export function useInteractions(deps) {
             // 隐藏中松手不进惯性：反弹会把屏外的宠物钳回屏幕（保持"拖出即藏"语义）
             if (!hideRef.current.active && v && v.speed > INERTIA_MIN_SPEED && !reduced) {
                 setSliding(true);
-                playNext(FLING, true); // 从球形段起播，并在物理停止后继续播放到结尾
+                // 从蹲下变球段起播：滑行中旋转（倍速随速度衰减），
+                // 物理停下时由运行时切到起立恢复段，播完回待机。
+                playNext(FLING, true);
                 startInertia(v.vx, v.vy, rcx, rcy);
                 return;
             }
