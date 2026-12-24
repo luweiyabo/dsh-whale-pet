@@ -57,7 +57,7 @@ Browse the [complete gallery of all 95 actions](https://github.com/luweiyabo/dsh
 
 | Item | Requirement |
 |---|---|
-| Plugin | `@luweiyabo/dsh-whale-pet` 0.3.x (npm `latest` wins; `dsh plugin ... add` installs the newest release) |
+| Plugin | `@luweiyabo/dsh-whale-pet` 0.4.x (npm `latest` wins; `dsh plugin ... add` installs the newest release) |
 | DeepSeek Harness | `^0.1.0-rc.6 \|\| ^0.1.2-rc.1 \|\| ^0.2.0-rc.2 \|\| ^0.2.2-rc.1 \|\| ^0.3.0-rc.1 \|\| ^0.4.0-alpha.1` (`engines.dsh` in `package.json`; DSH checks this field for compatibility; verified on the 0.4.0-alpha.1 Web profile) |
 | Node.js | `^22.19.0 \|\| >=24.0.0` (the plugin's `engines.node` is only an npm install hint); **DSH 0.3.0 and 0.4.0 themselves require Node 24.22.3+ in the 24.x line, or 26.13.1+** — its own `engines.node` is authoritative |
 | pnpm | Available on the command line; `dsh plugin` delegates package management to pnpm |
