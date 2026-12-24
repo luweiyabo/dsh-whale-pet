@@ -1388,6 +1388,34 @@ export function createWhalePet(deps) {
             return () => window.removeEventListener('click', onClick);
         }, [selected]);
 
+        // ---- 交互动效（倾斜/拖拽形变/弹跳）在 fx-runtime.js ----
+        // 必须在 motionRuntime 之前创建并解构：useMotionRuntime 在调用当下按值
+        // 捕获 fxBounce / fxCoast / fxSettle，若晚于它赋值，惯性滑行会拿到
+        // undefined（松手后首帧即抛错，球停在原地/边缘不反弹）。
+        var fxRuntime = useFxRuntime({
+            COAST_STRETCH_MAX,
+            breatheRef,
+            cfgRef,
+            dragRef,
+            fxRef,
+            hideRef,
+            inertiaRef,
+            prefersReducedMotion,
+            rootRef,
+            react,
+        });
+        var {
+            fxCfgOn,
+            fxAnimRef,
+            fxStopTilt,
+            fxDragTransform,
+            fxDragReset,
+            fxPop,
+            fxSettle,
+            fxBounce,
+            fxCoast,
+        } = fxRuntime;
+
         // ---- 位移/惯性在 motion-runtime.js ----
         var motionRuntime = useMotionRuntime({
             BOUNCE_MIN_SPEED,
@@ -1488,31 +1516,6 @@ export function createWhalePet(deps) {
             tryPlanMove,
         });
         var { pickNext } = behaviorChain;
-
-        // ---- 交互动效（倾斜/拖拽形变/弹跳）在 fx-runtime.js ----
-        var fxRuntime = useFxRuntime({
-            COAST_STRETCH_MAX,
-            breatheRef,
-            cfgRef,
-            dragRef,
-            fxRef,
-            hideRef,
-            inertiaRef,
-            prefersReducedMotion,
-            rootRef,
-            react,
-        });
-        var {
-            fxCfgOn,
-            fxAnimRef,
-            fxStopTilt,
-            fxDragTransform,
-            fxDragReset,
-            fxPop,
-            fxSettle,
-            fxBounce,
-            fxCoast,
-        } = fxRuntime;
 
         // ---- 指针交互（点击/拖拽/右键菜单动作）在 interactions.js ----
         var interactions = useInteractions({

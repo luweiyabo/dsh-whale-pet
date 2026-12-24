@@ -28,7 +28,7 @@ function fakeReact() {
     };
 }
 
-function makeRuntime({ moves, pickResult }) {
+function makeRuntime({ moves, pickResult, overrides }) {
     const refs = {
         moveRef: { current: null },
         pendingMoveRef: { current: null },
@@ -93,6 +93,7 @@ function makeRuntime({ moves, pickResult }) {
         setSelected: () => {},
         setSliding: () => {},
         size: 462,
+        ...(overrides || {}),
     };
     const rt = useMotionRuntime(deps);
     return { rt, refs, calls };
@@ -184,6 +185,91 @@ test('仅目标动画就绪才启动位移；其他动画就绪会回滚计划�
     } finally {
         if (prevRaf === undefined) delete globalThis.requestAnimationFrame;
         else globalThis.requestAnimationFrame = prevRaf;
+    }
+});
+
+test('松手惯性撞边反弹：法向速度反转衰减、播放挤压反馈，滑行结束落定', () => {
+    const fx = { bounce: [], coast: 0, settle: 0 };
+    const sliding = [];
+    const { rt, refs, calls } = makeRuntime({
+        moves: [],
+        pickResult: null,
+        overrides: {
+            // 真实运动参数（与 motion.js 一致），避免测试桩把阈值设成永不反弹
+            BOUNCE_MIN_SPEED: 0.12,
+            BOUNCE_RESTITUTION: 0.78,
+            BOUNCE_SQUASH_MIN: 0.35,
+            BOUNCE_TANGENTIAL: 0.97,
+            GROUND_FRICTION_TAU: 1800,
+            INERTIA_STOP_SPEED: 0.015,
+            INERTIA_TAU: 700,
+            characterCollisionBounds: () => ({ minX: 100, maxX: 1000, minY: 60, maxY: 800 }),
+            fxBounce: (axis) => fx.bounce.push(axis),
+            fxCoast: () => {
+                fx.coast += 1;
+            },
+            fxSettle: () => {
+                fx.settle += 1;
+            },
+            setSliding: (v) => sliding.push(v),
+        },
+    });
+    const rootEl = { style: {} };
+    refs.rootRef.current = rootEl;
+    refs.animRef.current = 'turn_into_ball';
+
+    const frames = [];
+    let clock = 1000;
+    const prevRaf = globalThis.requestAnimationFrame;
+    const prevCancel = globalThis.cancelAnimationFrame;
+    const prevPerf = globalThis.performance;
+    globalThis.requestAnimationFrame = (fn) => {
+        frames.push(fn);
+        return frames.length;
+    };
+    globalThis.cancelAnimationFrame = () => {};
+    globalThis.performance = { now: () => clock };
+    const nextFrame = () => {
+        clock += 16;
+        const fn = frames.shift();
+        assert.ok(fn, '滑行 rAF 不应中断（回调抛错会导致帧队列断掉）');
+        fn();
+    };
+    try {
+        // 从靠近右下角的位置向右下高速甩出：首帧仍在内侧，第二帧同时撞右/下边
+        rt.startInertia(2, 2, 950, 760);
+        nextFrame();
+        nextFrame();
+        assert.deepEqual(fx.bounce, ['x', 'y'], '撞右边与下边都应触发对应轴向的挤压反馈');
+        assert.equal(rootEl.style.left, 1000 - 100 + 'px', '撞右边后钳制到右边界');
+        assert.equal(rootEl.style.top, 800 - 60 + 'px', '撞下边后钳制到下边界');
+        assert.ok(fx.coast >= 2, '滑行每帧都应更新沿速度方向的拉伸形变');
+
+        nextFrame();
+        assert.ok(parseFloat(rootEl.style.left) < 900, '法向速度反转后应离开右边界');
+        assert.ok(parseFloat(rootEl.style.top) < 740, '法向速度反转后应离开下边界');
+
+        let guard = 0;
+        while (frames.length && guard < 2000) {
+            nextFrame();
+            guard += 1;
+        }
+        assert.ok(guard < 2000, '滑行应随阻尼衰减自然停止');
+        assert.equal(fx.settle, 1, '滑行结束应播放落定回弹');
+        assert.deepEqual(sliding, [false], '滑行结束清除 sliding');
+        assert.equal(refs.inertiaRef.current.active, false);
+        assert.equal(refs.inertiaRef.current.raf, null);
+        assert.equal(calls.positions.length, 1, '滑行结束提交当前位置');
+        const pos = refs.inertiaRef.current;
+        assert.ok(pos.cx >= 100 && pos.cx <= 1000, '落定后中心仍在碰撞边界内');
+        assert.ok(pos.cy >= 60 && pos.cy <= 800, '落定后中心仍在碰撞边界内');
+        assert.equal(calls.playNext.length, 0, '变球视频未播完时不应切回待机');
+    } finally {
+        if (prevRaf === undefined) delete globalThis.requestAnimationFrame;
+        else globalThis.requestAnimationFrame = prevRaf;
+        if (prevCancel === undefined) delete globalThis.cancelAnimationFrame;
+        else globalThis.cancelAnimationFrame = prevCancel;
+        globalThis.performance = prevPerf;
     }
 });
 
