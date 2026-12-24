@@ -154,7 +154,7 @@ test('95 个内置动画条目都有对应的打包资源', async () => {
 
 test('惯性甩出使用变球动画和人物边界碰撞', () => {
     assert.equal(FLING, 'turn_into_ball');
-    assert.equal(animUrl(FLING), '/whale-pet/drag/turn_into_ball.webm?v=20261224-2');
+    assert.equal(animUrl(FLING), '/whale-pet/drag/turn_into_ball.webm?v=20261224-3');
     assert.equal(FLING_START_SEC, 2);
     assert.equal(INERTIA_TAU, 700);
     assert.equal(INERTIA_STOP_SPEED, 0.015);
