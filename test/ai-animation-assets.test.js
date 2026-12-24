@@ -14,7 +14,9 @@ import {
     keyAlpha,
     loopFrameWeights,
     maskFrame,
+    peelContaminatedBoundary,
     rgbToHsv,
+    smoothMaskMajority,
 } from '../scripts/process-ai-animations.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -75,7 +77,7 @@ test('轮廓过渡色判定：灰青/灰绿混合与绿溢色视为受污染，�
     assert.equal(isContaminated(230, 225, 215), false);
 });
 
-test('二值轮廓 + 最近干净前景色传播：去掉灰青过渡边与孤立噪点', () => {
+test('受污染轮廓像素沿背景一侧被剥离，干净前景保留', () => {
     const w = 8;
     const h = 8;
     const bg = [100, 140, 111];
@@ -84,30 +86,70 @@ test('二值轮廓 + 最近干净前景色传播：去掉灰青过渡边与孤�
     const rgb = new Uint8Array(w * h * 3);
     for (let i = 0; i < w * h; i += 1) rgb.set(bg, i * 3);
     const put = (x, y, c) => rgb.set(c, (y * w + x) * 3);
-    // 4×4 角色块：外圈深色描边，内部 2×2 蓝色
     for (let y = 2; y < 6; y += 1) {
         for (let x = 2; x < 6; x += 1) {
-            const inner = x >= 3 && x <= 4 && y >= 3 && y <= 4;
-            put(x, y, inner ? blue : outline);
+            put(x, y, x >= 3 && x <= 4 && y >= 3 && y <= 4 ? blue : outline);
         }
     }
-    // 轮廓外紧贴一个受污染的灰青过渡像素（旧软抠像会把它留成半透明毛边）
+    // 紧贴轮廓的灰青过渡像素（毛边来源）与远处孤立污染像素
     put(6, 3, [108, 130, 130]);
-    // 远处一个孤立灰青噪点（无干净前景种子，应被丢弃）
     put(0, 7, [108, 130, 130]);
+    const mask = maskFrame(rgb, w, h);
+    assert.equal(mask[3 * w + 6], 1, '二值阈值会把灰青过渡像素算进轮廓');
+    assert.equal(mask[7 * w + 0], 1);
+    const removed = peelContaminatedBoundary(rgb, mask, w, h);
+    assert.equal(removed, 2);
+    assert.equal(mask[3 * w + 6], 0, '紧贴轮廓的灰青过渡像素被剥离');
+    assert.equal(mask[7 * w + 0], 0, '孤立污染像素被剥离');
+    for (let y = 2; y < 6; y += 1) {
+        for (let x = 2; x < 6; x += 1) assert.equal(mask[y * w + x], 1, '干净前景保留');
+    }
+});
 
+test('3×3 多数平滑去掉 1px 毛刺并保留主体', () => {
+    const w = 9;
+    const h = 9;
+    const mask = new Uint8Array(w * h);
+    for (let y = 2; y < 7; y += 1) {
+        for (let x = 2; x < 7; x += 1) mask[y * w + x] = 1;
+    }
+    mask[7 * w + 6] = 1; // 右下角外伸的 1px 毛刺
+    const smoothed = smoothMaskMajority(mask, w, h, 1);
+    assert.equal(smoothed[7 * w + 6], 0, '孤立毛刺被平滑掉');
+    assert.equal(smoothed[4 * w + 4], 1, '主体中心保留');
+    assert.equal(smoothed[2 * w + 4], 1, '主体上边中段保留');
+    assert.equal(smoothed[2 * w + 2], 0, '尖锐方角被轻微圆滑');
+});
+
+test('完整抠像流程：去毛边、孤立噪点与受污染边色，保留角色配色', () => {
+    const w = 12;
+    const h = 12;
+    const bg = [100, 140, 111];
+    const outline = [30, 35, 45];
+    const blue = [60, 80, 140];
+    const rgb = new Uint8Array(w * h * 3);
+    for (let i = 0; i < w * h; i += 1) rgb.set(bg, i * 3);
+    const put = (x, y, c) => rgb.set(c, (y * w + x) * 3);
+    // 6×6 角色块（外圈深色描边 + 内部蓝色）
+    for (let y = 3; y < 9; y += 1) {
+        for (let x = 3; x < 9; x += 1) {
+            put(x, y, x >= 4 && x <= 7 && y >= 4 && y <= 7 ? blue : outline);
+        }
+    }
+    // 外沿紧贴一个受污染的灰青过渡像素；远处一个孤立噪点
+    put(9, 5, [108, 130, 130]);
+    put(0, 11, [108, 130, 130]);
     const frame = extractCrispFrame(rgb, w, h);
     const alpha = (x, y) => frame.mask[y * w + x];
     assert.equal(alpha(0, 0), 0, '绿幕背景透明');
-    assert.equal(alpha(6, 3), 1, '紧贴轮廓的过渡像素纳入轮廓');
-    assert.equal(alpha(0, 7), 0, '孤立污染噪点被丢弃');
+    assert.equal(alpha(9, 5), 0, '轮廓外灰青过渡像素被剥离');
+    assert.equal(alpha(0, 11), 0, '孤立噪点被丢弃');
+    assert.equal(alpha(6, 6), 1, '角色内部保留');
+    assert.equal(alpha(3, 6), 1, '角色描边保留');
     const at = (x, y) => Array.from(frame.rgb.slice((y * w + x) * 3, (y * w + x) * 3 + 3));
-    assert.deepEqual(at(6, 3), outline, '过渡像素改用邻近干净描边色');
-    assert.deepEqual(at(3, 3), blue, '内部角色颜色不变');
-    // 绿幕像素 alpha 为 0（预乘帧全 0）
-    assert.deepEqual(Array.from(frame.premul.slice(0, 4)), [0, 0, 0, 0]);
-    // 二值遮罩不包含绿幕
-    assert.equal(maskFrame(rgb, w, h)[0], 0);
+    assert.deepEqual(at(6, 6), blue, '内部角色颜色不变');
+    assert.deepEqual(at(3, 6), outline, '深色描边颜色不变');
+    assert.deepEqual(Array.from(frame.premul.slice(0, 4)), [0, 0, 0, 0], '透明像素预乘为 0');
 });
 
 test('循环收口权重：首尾均使用参考帧且权重归一', () => {

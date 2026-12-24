@@ -15,8 +15,10 @@
  *      人物深色描边与绿幕之间还被压缩/生成糊成 2–4px 过渡带。若按颜色做软 alpha，
  *      这条过渡带会被保留成半透明灰绿/青色毛边（即“边缘模糊、没抠干净”）。
  *      因此这里只取「非绿色相」的实心轮廓：`keyAlpha > 0.98` 得二值遮罩；
- *      再把靠近轮廓的受污染像素（绿溢色、低饱和灰青过渡色）替换成最近干净前景色
- *      （BFS 颜色传播，等价于手工抠像把深色描边铺到轮廓边），并丢弃无干净种子的孤立噪点。
+ *      先沿背景一侧反复剥离受污染轮廓像素（绿溢色、低饱和灰青过渡色——它们会把
+ *      高光/蕾丝边缘暴露成白灰色“毛边”），再做两遍 3×3 多数平滑收紧轮廓曲线，
+ *      最后把残留的受污染轮廓像素替换成最近干净前景色（BFS 颜色传播，等价于手工
+ *      抠像把深色描边铺到轮廓边），并丢弃无干净种子的孤立噪点。
  *      之后在 1280×720 原分辨率做预乘 alpha 盒式降采样，得到接近手工遮罩的
  *      1px 紧致抗锯齿边（与上游 `breathing` 等手工抠像动作一致）。
  *   2. 归一化：站立高度 266.67px（与上游 `normalize_step03.py` 的 900/1215 比例一致）、
@@ -73,6 +75,9 @@ export const HALO = {
     satMax: 0.28,
     val: [0.32, 0.8],
 };
+
+// 轮廓平滑：剥离污染边后做两遍 3×3 多数滤波，去掉 1–2px 的毛刺/缺口，使边缘更接近手工曲线。
+export const MASK_SMOOTH_PASSES = 2;
 
 // 循环收口：开头 6 帧从参考首帧淡入，末尾 12 帧淡回参考首帧，最后 5 帧保持参考首帧，
 // 使末帧与首帧逐像素相同，且循环/切回待机前有一段稳定站姿。
@@ -181,6 +186,106 @@ export function maskFrame(rgb, width, height) {
 }
 
 /**
+ * 沿背景一侧反复剥离受污染轮廓像素：受污染像素可能是绿幕与深描边混出的灰青/灰绿色，
+ * 也可能是被绿幕漂白的亮色；保留它们会把高光/蕾丝边缘暴露成白灰“毛边”，
+ * 因此从与背景相邻的受污染像素开始做 4 邻域 BFS，依次移出遮罩。
+ * 原地修改 mask，返回被剥离的像素数。
+ */
+export function peelContaminatedBoundary(rgb, mask, width, height) {
+    const pixels = width * height;
+    const dirty = new Uint8Array(pixels);
+    for (let i = 0, p = 0; i < pixels; i += 1, p += 3) {
+        if (mask[i] && isContaminated(rgb[p], rgb[p + 1], rgb[p + 2])) dirty[i] = 1;
+    }
+    const isBoundary = (idx) => {
+        const x = idx % width;
+        return (
+            (x > 0 && !mask[idx - 1]) ||
+            (x < width - 1 && !mask[idx + 1]) ||
+            (idx >= width && !mask[idx - width]) ||
+            (idx + width < pixels && !mask[idx + width])
+        );
+    };
+    const queue = new Int32Array(pixels);
+    const queued = new Uint8Array(pixels);
+    let head = 0;
+    let tail = 0;
+    for (let i = 0; i < pixels; i += 1) {
+        if (dirty[i] && mask[i] && isBoundary(i)) {
+            queued[i] = 1;
+            queue[tail] = i;
+            tail += 1;
+        }
+    }
+    let removed = 0;
+    while (head < tail) {
+        const idx = queue[head];
+        head += 1;
+        if (!mask[idx] || !dirty[idx] || !isBoundary(idx)) continue;
+        mask[idx] = 0;
+        removed += 1;
+        const x = idx % width;
+        const neighbors = [
+            x > 0 ? idx - 1 : -1,
+            x < width - 1 ? idx + 1 : -1,
+            idx >= width ? idx - width : -1,
+            idx + width < pixels ? idx + width : -1,
+        ];
+        for (let k = 0; k < 4; k += 1) {
+            const nb = neighbors[k];
+            if (nb < 0 || !mask[nb] || !dirty[nb] || queued[nb]) continue;
+            queued[nb] = 1;
+            queue[tail] = nb;
+            tail += 1;
+        }
+    }
+    return removed;
+}
+
+/**
+ * 3×3 多数滤波（5/9 票）平滑二值遮罩轮廓，去除孤立毛刺与 1px 缺口；
+ * 使用积分图做 O(1) 窗口求和，避免逐像素 9 邻域循环拖慢逐帧处理。
+ */
+export function smoothMaskMajority(mask, width, height, passes = MASK_SMOOTH_PASSES) {
+    const pixels = width * height;
+    let current = Uint8Array.from(mask);
+    const stride = width + 1;
+    const integral = new Int32Array(stride * (height + 1));
+    let next = new Uint8Array(pixels);
+    for (let pass = 0; pass < passes; pass += 1) {
+        integral.fill(0);
+        for (let y = 0; y < height; y += 1) {
+            let rowSum = 0;
+            const rowBase = y * width;
+            const prevBase = y * stride;
+            const curBase = (y + 1) * stride;
+            for (let x = 0; x < width; x += 1) {
+                rowSum += current[rowBase + x];
+                integral[curBase + x + 1] = integral[prevBase + x + 1] + rowSum;
+            }
+        }
+        for (let y = 0; y < height; y += 1) {
+            const y0 = y > 0 ? y - 1 : 0;
+            const y1 = y + 2 <= height ? y + 2 : height;
+            const rowBase = y * width;
+            for (let x = 0; x < width; x += 1) {
+                const x0 = x > 0 ? x - 1 : 0;
+                const x1 = x + 2 <= width ? x + 2 : width;
+                const sum =
+                    integral[y1 * stride + x1] -
+                    integral[y0 * stride + x1] -
+                    integral[y1 * stride + x0] +
+                    integral[y0 * stride + x0];
+                next[rowBase + x] = sum >= 5 ? 1 : 0;
+            }
+        }
+        current = next;
+        next = new Uint8Array(pixels);
+    }
+    return current;
+}
+
+/**
  * 轮廓颜色清理：保留干净前景像素原色，用 BFS 把最近的干净前景色铺到受污染轮廓像素上
  * （避免半透明灰绿/青色描边），并丢弃没有干净前景种子的孤立污染碎片。
  * 返回新的 RGB 画布（仅遮罩内像素有值）与清理后的遮罩（原地修改 mask）。
@@ -254,11 +359,13 @@ function premulFromMask(mask, rgb, width, height) {
     return premul;
 }
 
-/** RGB 原帧 → 清澈二值轮廓 + 颜色传播后的预乘帧。 */
+/** RGB 原帧 → 剥净毛边并平滑后的二值轮廓 + 颜色传播后的预乘帧。 */
 export function extractCrispFrame(rgb, width, height) {
     const mask = maskFrame(rgb, width, height);
-    const cleaned = propagateEdgeColors(rgb, mask, width, height);
-    return { mask, rgb: cleaned, premul: premulFromMask(mask, cleaned, width, height) };
+    peelContaminatedBoundary(rgb, mask, width, height);
+    const smoothed = smoothMaskMajority(mask, width, height, MASK_SMOOTH_PASSES);
+    const cleaned = propagateEdgeColors(rgb, smoothed, width, height);
+    return { mask: smoothed, rgb: cleaned, premul: premulFromMask(smoothed, cleaned, width, height) };
 }
 
 /**
@@ -479,12 +586,14 @@ function loadReference() {
         // 再用下面的颜色传播把深色描边铺到边沿，避免灰白/灰绿毛边。
         mask[i] = rgba[p + 3] >= 128 ? 1 : 0;
     }
-    const cleaned = propagateEdgeColors(rgb, mask, info.width, info.height);
-    const standing = measureStanding(mask, info.width, info.height);
+    peelContaminatedBoundary(rgb, mask, info.width, info.height);
+    const smoothed = smoothMaskMajority(mask, info.width, info.height, MASK_SMOOTH_PASSES);
+    const cleaned = propagateEdgeColors(rgb, smoothed, info.width, info.height);
+    const standing = measureStanding(smoothed, info.width, info.height);
     const geometry = frameGeometry(standing);
     const xTaps = buildTaps(CANVAS_W, info.width, geometry.scale, geometry.offsetX);
     const yTaps = buildTaps(CANVAS_H, info.height, geometry.scale, geometry.offsetY);
-    const premul = premulFromMask(mask, cleaned, info.width, info.height);
+    const premul = premulFromMask(smoothed, cleaned, info.width, info.height);
     const frame = resamplePremul(premul, info.width, info.height, xTaps, yTaps, CANVAS_W, CANVAS_H);
     return { frame, standing, geometry, info };
 }
