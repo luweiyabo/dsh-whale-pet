@@ -11,15 +11,19 @@
  *
  * 本脚本从 `materials/videos/*.mp4` 重新走完「绿幕抠像 → 归一化 → 循环收口 →
  * 转码 → 派生静态帧/GIF」，产物与现有 640×360 透明 WebM 资产规格一致：
- *   1. 抠像：HSV 色相/饱和度/明度判定绿幕（纯绿幕和绿色阴影都会归零），
- *      只对半透明过渡像素按背景色反解前景色并去溢色（despill），
- *      避免旧素材边缘的绿色描边；随后在 1280×720 原分辨率做盒式降采样，
- *      以预乘 alpha 合成，防止缩放产生半透明脏边。
+ *   1. 抠像：AI 源视频的绿幕并非纯 #00FF00（实测约 RGB(97,134,112) 且带噪点/渐变），
+ *      人物深色描边与绿幕之间还被压缩/生成糊成 2–4px 过渡带。若按颜色做软 alpha，
+ *      这条过渡带会被保留成半透明灰绿/青色毛边（即“边缘模糊、没抠干净”）。
+ *      因此这里只取「非绿色相」的实心轮廓：`keyAlpha > 0.98` 得二值遮罩；
+ *      再把靠近轮廓的受污染像素（绿溢色、低饱和灰青过渡色）替换成最近干净前景色
+ *      （BFS 颜色传播，等价于手工抠像把深色描边铺到轮廓边），并丢弃无干净种子的孤立噪点。
+ *      之后在 1280×720 原分辨率做预乘 alpha 盒式降采样，得到接近手工遮罩的
+ *      1px 紧致抗锯齿边（与上游 `breathing` 等手工抠像动作一致）。
  *   2. 归一化：站立高度 266.67px（与上游 `normalize_step03.py` 的 900/1215 比例一致）、
  *      水平居中、脚底对齐 y≈330，与 `breathing` 等上游动作一致。
  *   3. 循环收口：首帧与末帧都使用 `materials/references/first-frame-transparent.png`
- *      （标准正面站立、手工抠好的参考 alpha），并向内做短交叉淡入/淡出，
- *      使第 0 帧与最后一帧逐像素相同，循环或切回待机不再跳变。
+ *      （标准正面站立、手工抠好的参考 alpha；同样收紧为二值轮廓并做颜色传播），
+ *      并向内做短交叉淡入/淡出，使第 0 帧与最后一帧逐像素相同，循环或切回待机不再跳变。
  *   4. 编码：VP9-alpha WebM 640×360 @24fps（241 帧/10.042s），
  *      并同步刷新 Safari 静态兜底 WebP 与 README 预览 GIF。
  *
@@ -56,6 +60,18 @@ export const KEY = {
     hueOut: [152, 176],
     satIn: [0.02, 0.09],
     valIn: [0.03, 0.12],
+};
+
+// 二值轮廓阈值：keyAlpha 越接近 1 越确定不是绿幕；只保留确定的前景，避免把
+// 绿幕混色过渡带算进轮廓。低于该值的像素只在后续由预乘降采样产生抗锯齿 alpha。
+export const MASK_THRESHOLD = 0.98;
+
+// 轮廓外沿的“受污染过渡色”：绿幕与深描边混色后常呈低饱和灰青/灰绿，
+// 或残留 G > max(R,B) 的绿溢色。这些像素不参与颜色采样，改用邻近干净前景色铺开。
+export const HALO = {
+    hue: [95, 235],
+    satMax: 0.28,
+    val: [0.32, 0.8],
 };
 
 // 循环收口：开头 6 帧从参考首帧淡入，末尾 12 帧淡回参考首帧，最后 5 帧保持参考首帧，
@@ -137,14 +153,112 @@ export function despillGreen(r, g, b) {
     return g > limit ? [r, limit, b] : [r, g, b];
 }
 
-/** 半透明过渡像素从背景色反解前景色：C = a·F + (1-a)·B。 */
-export function unmixFromBackground(r, g, b, alpha, bg) {
-    if (alpha >= 0.996) return despillGreen(r, g, b);
-    const inv = 1 / alpha;
-    const fr = clamp((r - (1 - alpha) * bg[0]) * inv, 0, 255);
-    const fg = clamp((g - (1 - alpha) * bg[1]) * inv, 0, 255);
-    const fb = clamp((b - (1 - alpha) * bg[2]) * inv, 0, 255);
-    return despillGreen(fr, fg, fb);
+/** 是否为绿幕与深描边混合出的低饱和灰青/灰绿过渡色（不含高亮蕾丝与深色描边）。 */
+export function isHaloLike(r, g, b) {
+    const [hue, sat, val] = rgbToHsv(r, g, b);
+    return (
+        hue >= HALO.hue[0] &&
+        hue <= HALO.hue[1] &&
+        sat < HALO.satMax &&
+        val >= HALO.val[0] &&
+        val <= HALO.val[1]
+    );
+}
+
+/** 轮廓像素颜色是否受绿幕污染：带绿溢色，或是灰青/灰绿过渡色。 */
+export function isContaminated(r, g, b) {
+    return g > Math.max(r, b) + 2 || isHaloLike(r, g, b);
+}
+
+/** RGB 原帧 → 二值前景遮罩（1=确定前景，0=绿幕/阴影/过渡带）。 */
+export function maskFrame(rgb, width, height) {
+    const pixels = width * height;
+    const mask = new Uint8Array(pixels);
+    for (let i = 0, p = 0; i < pixels; i += 1, p += 3) {
+        mask[i] = keyAlpha(rgb[p], rgb[p + 1], rgb[p + 2]) > MASK_THRESHOLD ? 1 : 0;
+    }
+    return mask;
+}
+
+/**
+ * 轮廓颜色清理：保留干净前景像素原色，用 BFS 把最近的干净前景色铺到受污染轮廓像素上
+ * （避免半透明灰绿/青色描边），并丢弃没有干净前景种子的孤立污染碎片。
+ * 返回新的 RGB 画布（仅遮罩内像素有值）与清理后的遮罩（原地修改 mask）。
+ */
+export function propagateEdgeColors(rgb, mask, width, height) {
+    const pixels = width * height;
+    const out = new Uint8Array(pixels * 3);
+    const assigned = new Uint8Array(pixels);
+    const queue = new Int32Array(pixels);
+    let head = 0;
+    let tail = 0;
+    for (let i = 0, p = 0; i < pixels; i += 1, p += 3) {
+        if (!mask[i]) continue;
+        const r = rgb[p];
+        const g = rgb[p + 1];
+        const b = rgb[p + 2];
+        if (isContaminated(r, g, b)) continue;
+        out[p] = r;
+        out[p + 1] = g;
+        out[p + 2] = b;
+        assigned[i] = 1;
+        queue[tail] = i;
+        tail += 1;
+    }
+    while (head < tail) {
+        const idx = queue[head];
+        head += 1;
+        const p = idx * 3;
+        const r = out[p];
+        const g = out[p + 1];
+        const b = out[p + 2];
+        const x = idx % width;
+        const left = x > 0 ? idx - 1 : -1;
+        const right = x < width - 1 ? idx + 1 : -1;
+        const up = idx >= width ? idx - width : -1;
+        const down = idx + width < pixels ? idx + width : -1;
+        for (let k = 0; k < 4; k += 1) {
+            const nb = k === 0 ? left : k === 1 ? right : k === 2 ? up : down;
+            if (nb < 0 || !mask[nb] || assigned[nb]) continue;
+            out[nb * 3] = r;
+            out[nb * 3 + 1] = g;
+            out[nb * 3 + 2] = b;
+            assigned[nb] = 1;
+            queue[tail] = nb;
+            tail += 1;
+        }
+    }
+    // 没有干净前景种子的连通块是孤立污染噪点，直接移出遮罩。
+    for (let i = 0, p = 0; i < pixels; i += 1, p += 3) {
+        if (!mask[i] || assigned[i]) continue;
+        mask[i] = 0;
+        out[p] = 0;
+        out[p + 1] = 0;
+        out[p + 2] = 0;
+    }
+    return out;
+}
+
+/** 从二值遮罩与已清理的前景 RGB 生成预乘 alpha 浮点帧（0..255 预乘 RGB + 0..1 alpha）。 */
+function premulFromMask(mask, rgb, width, height) {
+    const pixels = width * height;
+    const premul = new Float32Array(pixels * 4);
+    for (let i = 0, p = 0; i < pixels; i += 1, p += 3) {
+        if (!mask[i]) continue;
+        const out = i * 4;
+        premul[out] = rgb[p];
+        premul[out + 1] = rgb[p + 1];
+        premul[out + 2] = rgb[p + 2];
+        premul[out + 3] = 1;
+    }
+    return premul;
+}
+
+/** RGB 原帧 → 清澈二值轮廓 + 颜色传播后的预乘帧。 */
+export function extractCrispFrame(rgb, width, height) {
+    const mask = maskFrame(rgb, width, height);
+    const cleaned = propagateEdgeColors(rgb, mask, width, height);
+    return { mask, rgb: cleaned, premul: premulFromMask(mask, cleaned, width, height) };
 }
 
 /**
@@ -170,37 +284,7 @@ export function loopFrameWeights(index, total, loop = LOOP) {
     return { reference: 0, source: 1 };
 }
 
-/** 从帧边缘（避开人物）采样背景平均色，作为反解与去溢色基准。 */
-export function sampleBackgroundColor(rgb, width, height) {
-    let sumR = 0;
-    let sumG = 0;
-    let sumB = 0;
-    let count = 0;
-    const step = 3;
-    const marginX = Math.floor(width * 0.12);
-    const marginTop = Math.floor(height * 0.08);
-    const marginBottom = Math.floor(height * 0.06);
-    for (let y = marginTop; y < height - marginBottom; y += step) {
-        for (let x = 0; x < width; x += step) {
-            const inSide = x < marginX || x >= width - marginX;
-            const inTopBottom = y < marginTop || y >= height - marginBottom;
-            if (!inSide && !inTopBottom) continue;
-            const idx = (y * width + x) * 3;
-            const r = rgb[idx];
-            const g = rgb[idx + 1];
-            const b = rgb[idx + 2];
-            if (keyAlpha(r, g, b) > 0.2) continue;
-            sumR += r;
-            sumG += g;
-            sumB += b;
-            count += 1;
-        }
-    }
-    if (count === 0) throw new Error('未能从画面边缘采到绿色背景像素');
-    return [sumR / count, sumG / count, sumB / count];
-}
-
-function measureStanding(alpha, width, height, threshold = 10 / 255) {
+function measureStanding(mask, width, height, threshold = 0.5) {
     const histogram = new Uint32Array(width);
     let minX = width;
     let maxX = -1;
@@ -210,7 +294,7 @@ function measureStanding(alpha, width, height, threshold = 10 / 255) {
     for (let y = 0; y < height; y += 1) {
         const row = y * width;
         for (let x = 0; x < width; x += 1) {
-            if (alpha[row + x] > threshold) {
+            if (mask[row + x] > threshold) {
                 if (x < minX) minX = x;
                 if (x > maxX) maxX = x;
                 if (y < minY) minY = y;
@@ -326,27 +410,6 @@ function resamplePremul(src, srcW, srcH, xTaps, yTaps, outW, outH) {
     return out;
 }
 
-/** RGB 原帧 → 预乘 alpha 的浮点帧（0..255 预乘 RGB + 0..1 alpha）。 */
-function keyFrameToPremul(rgb, width, height, bg) {
-    const alpha = new Float32Array(width * height);
-    for (let i = 0, p = 0; i < width * height; i += 1, p += 3) {
-        const a = keyAlpha(rgb[p], rgb[p + 1], rgb[p + 2]);
-        alpha[i] = a < 0.008 ? 0 : a > 0.996 ? 1 : a;
-    }
-    const premul = new Float32Array(width * height * 4);
-    for (let i = 0, p = 0; i < width * height; i += 1, p += 3) {
-        const a = alpha[i];
-        if (a === 0) continue;
-        const [r, g, b] = unmixFromBackground(rgb[p], rgb[p + 1], rgb[p + 2], a, bg);
-        const out = i * 4;
-        premul[out] = r * a;
-        premul[out + 1] = g * a;
-        premul[out + 2] = b * a;
-        premul[out + 3] = a;
-    }
-    return { alpha, premul };
-}
-
 /** 预乘浮点帧 → ffmpeg 需要的直通 RGBA 字节。 */
 function premulToRgba(premul) {
     const out = Buffer.alloc((CANVAS_W * CANVAS_H * 4) | 0);
@@ -406,21 +469,22 @@ function loadReference() {
     const rgba = decodeRaw(file, ['-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-']);
     const pixels = info.width * info.height;
     if (rgba.length < pixels * 4) throw new Error(`参考图尺寸不符：${file}`);
-    const alpha = new Float32Array(pixels);
-    const premul = new Float32Array(pixels * 4);
+    const rgb = new Uint8Array(pixels * 3);
+    const mask = new Uint8Array(pixels);
     for (let i = 0, p = 0; i < pixels; i += 1, p += 4) {
-        const a = rgba[p + 3] / 255;
-        alpha[i] = a;
-        if (a === 0) continue;
-        premul[i * 4] = rgba[p] * a;
-        premul[i * 4 + 1] = rgba[p + 1] * a;
-        premul[i * 4 + 2] = rgba[p + 2] * a;
-        premul[i * 4 + 3] = a;
+        rgb[i * 3] = rgba[p];
+        rgb[i * 3 + 1] = rgba[p + 1];
+        rgb[i * 3 + 2] = rgba[p + 2];
+        // 手工参考 alpha 外沿带有一圈浅色半透明像素；取 50% 覆盖率收紧为清晰轮廓，
+        // 再用下面的颜色传播把深色描边铺到边沿，避免灰白/灰绿毛边。
+        mask[i] = rgba[p + 3] >= 128 ? 1 : 0;
     }
-    const standing = measureStanding(alpha, info.width, info.height);
+    const cleaned = propagateEdgeColors(rgb, mask, info.width, info.height);
+    const standing = measureStanding(mask, info.width, info.height);
     const geometry = frameGeometry(standing);
     const xTaps = buildTaps(CANVAS_W, info.width, geometry.scale, geometry.offsetX);
     const yTaps = buildTaps(CANVAS_H, info.height, geometry.scale, geometry.offsetY);
+    const premul = premulFromMask(mask, cleaned, info.width, info.height);
     const frame = resamplePremul(premul, info.width, info.height, xTaps, yTaps, CANVAS_W, CANVAS_H);
     return { frame, standing, geometry, info };
 }
@@ -528,11 +592,7 @@ async function processAction(action, reference, outDir) {
     // 第 0 帧测站立几何（与上游 normalize_step03.py 的首尾站立帧一致）。
     const first = decodeRaw(source, ['-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-']);
     if (first.length < info.width * info.height * 3) throw new Error(`首帧读取失败：${source}`);
-    const firstAlpha = new Float32Array(info.width * info.height);
-    for (let i = 0, p = 0; i < firstAlpha.length; i += 1, p += 3) {
-        firstAlpha[i] = keyAlpha(first[p], first[p + 1], first[p + 2]);
-    }
-    const standing = measureStanding(firstAlpha, info.width, info.height);
+    const standing = measureStanding(maskFrame(first, info.width, info.height), info.width, info.height);
     const geometry = frameGeometry(standing);
     const xTaps = buildTaps(CANVAS_W, info.width, geometry.scale, geometry.offsetX);
     const yTaps = buildTaps(CANVAS_H, info.height, geometry.scale, geometry.offsetY);
@@ -617,8 +677,7 @@ async function processAction(action, reference, outDir) {
 
                 const weights = loopFrameWeights(index, info.frames, LOOP);
                 if (weights.source > 0 || !sourcePremul) {
-                    const bg = sampleBackgroundColor(buffer, info.width, info.height);
-                    const keyed = keyFrameToPremul(buffer, info.width, info.height, bg);
+                    const keyed = extractCrispFrame(buffer, info.width, info.height);
                     sourcePremul =
                         weights.source > 0
                             ? resamplePremul(

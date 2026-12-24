@@ -901,10 +901,10 @@ export function createAnimationCatalog() {
     var customById = {};
     // 同路径替换过的内置资源需带版本号，避免浏览器继续播放旧缓存。
     var BUILTIN_ASSET_REVISIONS = {
-        target_point_run: '20261224-1',
-        arrival_wave: '20261224-1',
-        attentive_listening: '20261224-1',
-        turn_into_ball: '20261224-1',
+        target_point_run: '20261224-2',
+        arrival_wave: '20261224-2',
+        attentive_listening: '20261224-2',
+        turn_into_ball: '20261224-2',
     };
     /** 批量更新自定义动作注册表（来自 /whale-pet/api/actions 的 actions 数组） */
     var setCustomAnims = (list) => {

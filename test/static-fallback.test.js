@@ -64,7 +64,7 @@ test('静态帧 URL 指向 webp，未知/自定义动作回退到待机海报', 
     assert.equal(staticFrameUrl('coding'), '/whale-pet/static/work/coding.webp');
     assert.equal(staticFrameUrl('lion_dance'), '/whale-pet/static/festivals/lion_dance.webp');
     // 重新生成过的自制动画静态帧同样带版本号，避免 Safari 兜底读到旧缓存。
-    assert.equal(staticFrameUrl('arrival_wave'), '/whale-pet/static/clicks/arrival_wave.webp?v=20261224-1');
+    assert.equal(staticFrameUrl('arrival_wave'), '/whale-pet/static/clicks/arrival_wave.webp?v=20261224-2');
     assert.equal(staticFrameUrl('no-such-anim'), '/whale-pet/poster/idle.png');
 });
 
