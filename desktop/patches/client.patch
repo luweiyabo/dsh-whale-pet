@@ -57,7 +57,7 @@ diff --git a/src/client/interactions.js b/src/client/interactions.js
          justDraggedRef,
          lastClickAtRef,
          layout,
-@@ -198,7 +200,7 @@
+@@ -200,7 +202,7 @@
                  setPeek(edgeZoneHit(e.clientX, e.clientY, hideRef.current.edge));
              }
              // 回待机并循环（拖完先安静地呼吸，点击后再进行为链）
@@ -66,7 +66,7 @@ diff --git a/src/client/interactions.js b/src/client/interactions.js
          }
          // 没拖过：交给 handleClick
      };
-@@ -235,6 +237,8 @@
+@@ -237,6 +239,8 @@
              anim = pickFrom(zoneClicks.length ? zoneClicks : clicks) || IDLE; // 全悬空回落待机
          }
          playNext(anim, true);
@@ -75,7 +75,7 @@ diff --git a/src/client/interactions.js b/src/client/interactions.js
          // 切换选中态：选中后点击屏幕即可让宠物走过去
          var next = !selected;
          setSelected(next);
-@@ -255,6 +259,10 @@
+@@ -257,6 +261,10 @@
          if (dragRef.current.active || dragRef.current.dragging) return; // 拖拽中不弹
          e.preventDefault(); // 屏蔽浏览器默认菜单
          e.stopPropagation();
@@ -89,7 +89,7 @@ diff --git a/src/client/interactions.js b/src/client/interactions.js
 diff --git a/src/client/whale-pet.js b/src/client/whale-pet.js
 --- a/src/client/whale-pet.js
 +++ b/src/client/whale-pet.js
-@@ -168,6 +168,9 @@
+@@ -171,6 +171,9 @@
          useEffect(() => {
              if (!store) return;
              var un = store.subscribe((v) => {
@@ -99,7 +99,7 @@ diff --git a/src/client/whale-pet.js b/src/client/whale-pet.js
                  setCfg(v);
              });
              store.load();
-@@ -967,7 +970,8 @@
+@@ -973,7 +976,8 @@
          // 参数经 arbOptsRef 动态读取（设置自动保存即热生效，不重建事件流）。
          useEffect(() => {
              // 非主标签不订阅事件流：同一浏览器多标签会重复订阅、重复播放
@@ -109,7 +109,7 @@ diff --git a/src/client/whale-pet.js b/src/client/whale-pet.js
              var arbiter = createArbiter(arbOptsRef.current);
              var onIntent = (intent) => {
                  var prev = intentRef.current;
-@@ -996,7 +1000,9 @@
+@@ -1002,7 +1006,9 @@
                  // 规则意图优先用规则自定义气泡文案
                  if (intent !== INTENT.IDLE) {
                      var cNow = cfgRef.current;
@@ -120,7 +120,7 @@ diff --git a/src/client/whale-pet.js b/src/client/whale-pet.js
                          showMeterBubble();
                      } else if (isRule && ruleDef && ruleDef.bubble) {
                          showBubble(ruleDef.bubble);
-@@ -1008,6 +1014,12 @@
+@@ -1014,6 +1020,12 @@
                      }
                  }
                  if (intent === INTENT.IDLE || !pool.length) {
@@ -133,7 +133,7 @@ diff --git a/src/client/whale-pet.js b/src/client/whale-pet.js
                      // 意图消退（或该意图池被清空）：仅从非 IDLE 回落时收尾。
                      // 已完成的一次性意图动作已经进入自主链，不应再次切换；
                      // 尚未完成则让当前视频自然播完。
-@@ -1045,113 +1057,119 @@
+@@ -1051,113 +1063,119 @@
                      return;
                  }
                  intentActionRef.current = { intent: intent, anim: nextAnim, completed: false };
@@ -356,7 +356,7 @@ diff --git a/src/client/whale-pet.js b/src/client/whale-pet.js
              return () => {
                  stop();
                  unsub();
-@@ -1383,10 +1401,18 @@
+@@ -1389,10 +1407,18 @@
                  )
                      return;
                  if (moveToRef.current) moveToRef.current(e.clientX, e.clientY);
@@ -377,7 +377,7 @@ diff --git a/src/client/whale-pet.js b/src/client/whale-pet.js
  
          // ---- 交互动效（倾斜/拖拽形变/弹跳）在 fx-runtime.js ----
          // 必须在 motionRuntime 之前创建并解构：useMotionRuntime 在调用当下按值
-@@ -1500,10 +1526,15 @@
+@@ -1510,10 +1536,15 @@
              DEFAULT_CONFIG,
              FOLLOW_CHANCE,
              IDLE,
@@ -393,7 +393,7 @@ diff --git a/src/client/whale-pet.js b/src/client/whale-pet.js
              localeNowRef,
              pickFrom,
              playNext,
-@@ -1527,6 +1558,7 @@
+@@ -1537,6 +1568,7 @@
              GREET_ANIM,
              IDLE,
              INERTIA_MIN_SPEED,
@@ -401,7 +401,7 @@ diff --git a/src/client/whale-pet.js b/src/client/whale-pet.js
              api,
              balanceEnabled,
              cfgRef,
-@@ -1551,6 +1583,7 @@
+@@ -1561,6 +1593,7 @@
              halfW,
              hideRef,
              inertiaRef,
@@ -409,10 +409,11 @@ diff --git a/src/client/whale-pet.js b/src/client/whale-pet.js
              justDraggedRef,
              lastClickAtRef,
              layout,
-@@ -1591,6 +1624,31 @@
+@@ -1600,6 +1633,31 @@
+             menuRefreshBalance,
              menuOpenSettings,
          } = interactions;
- 
++
 +        // Native desktop commands keep the browser plugin's default behavior unchanged.
 +        useEffect(() => {
 +            if (!api || !api.desktopCommands) return;
@@ -437,7 +438,6 @@ diff --git a/src/client/whale-pet.js b/src/client/whale-pet.js
 +                }
 +            });
 +        }, [api]);
-+
+ 
          // ============================================================================
          // 渲染
-         // ============================================================================
