@@ -1,6 +1,6 @@
 {
   "name": "@luweiyabo/dsh-whale-pet",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "A floating whale desktop pet for the DeepSeek Harness Web UI: 95 categorized animations, event-aware actions, custom uploads, click reactions, dragging and screen wandering.",
   "keywords": [
     "dsh",
