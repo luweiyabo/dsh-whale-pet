@@ -375,9 +375,9 @@ diff --git a/src/client/whale-pet.js b/src/client/whale-pet.js
 +            };
 +        }, [selected, api]);
  
-         // ---- 位移/惯性在 motion-runtime.js ----
-         var motionRuntime = useMotionRuntime({
-@@ -1472,10 +1498,15 @@
+         // ---- 交互动效（倾斜/拖拽形变/弹跳）在 fx-runtime.js ----
+         // 必须在 motionRuntime 之前创建并解构：useMotionRuntime 在调用当下按值
+@@ -1500,10 +1526,15 @@
              DEFAULT_CONFIG,
              FOLLOW_CHANCE,
              IDLE,
@@ -393,7 +393,7 @@ diff --git a/src/client/whale-pet.js b/src/client/whale-pet.js
              localeNowRef,
              pickFrom,
              playNext,
-@@ -1524,6 +1555,7 @@
+@@ -1527,6 +1558,7 @@
              GREET_ANIM,
              IDLE,
              INERTIA_MIN_SPEED,
@@ -401,7 +401,7 @@ diff --git a/src/client/whale-pet.js b/src/client/whale-pet.js
              api,
              balanceEnabled,
              cfgRef,
-@@ -1548,6 +1580,7 @@
+@@ -1551,6 +1583,7 @@
              halfW,
              hideRef,
              inertiaRef,
@@ -409,7 +409,7 @@ diff --git a/src/client/whale-pet.js b/src/client/whale-pet.js
              justDraggedRef,
              lastClickAtRef,
              layout,
-@@ -1588,6 +1621,31 @@
+@@ -1591,6 +1624,31 @@
              menuOpenSettings,
          } = interactions;
  
