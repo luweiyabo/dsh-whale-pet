@@ -81,6 +81,7 @@ function makeRuntime({ moves, pickResult, overrides }) {
         characterCollisionBounds: () => ({ halfW: 100, halfH: 60 }),
         corner: 'bottom-right',
         flingControlRef: { current: null },
+        flingSettledRef: { current: false },
         flingSpinRate: (speed) => Math.min(1.5, Math.max(0.4, speed / 0.8)),
         fxBounce: () => {},
         fxCoast: () => {},

@@ -18,6 +18,7 @@ const {
     FLING_SPIN_RATE_MIN,
     FLING_SPIN_RATE_MAX,
     FLING_SPIN_SPEED_REF,
+    estimateVelocity,
     flingSpinRate,
 } = await import('../src/client/motion.js');
 const { createPlayer } = await import('../src/client/player.js');
@@ -111,6 +112,7 @@ function makePlayerLayer() {
     const videoB = fakeVideo('B');
     const endedRef = { current: () => {} };
     const flingControlRef = { current: null };
+    const flingSettledRef = { current: false };
     const { useVideoLayer } = createPlayer({
         react: fakeReact(),
         animUrl: (id) => '/whale-pet/' + id + '.webm',
@@ -124,8 +126,14 @@ function makePlayerLayer() {
         MOVE_FALLBACK_DURATION: 10,
         STATIC_ONCE_SEC: 3.2,
     });
-    const play = useVideoLayer({ current: videoA }, { current: videoB }, endedRef, flingControlRef);
-    return { play, videoA, videoB, flingControlRef };
+    const play = useVideoLayer(
+        { current: videoA },
+        { current: videoB },
+        endedRef,
+        flingControlRef,
+        flingSettledRef
+    );
+    return { play, videoA, videoB, flingControlRef, flingSettledRef };
 }
 
 test('变球视频从蹲下变球段起播，2 倍速成型后交回 1x 旋转', () => {
@@ -178,6 +186,49 @@ test('球停稳时 standUp 跳到起立恢复段并恢复 1x，切换动画会�
     assert.equal(flingControlRef.current, null);
 });
 
+test('物理落定早于变球视频加载：就绪后直接定位到起立恢复段', () => {
+    const { play, videoB, flingControlRef, flingSettledRef } = makePlayerLayer();
+    flingSettledRef.current = true;
+    play(FLING, true);
+    videoB.onloadedmetadata();
+    assert.equal(videoB.currentTime, FLING_STANDUP_SEC, '不再从蹲下变球段起播');
+    assert.equal(videoB.playbackRate, 1, '直接以 1x 起立恢复');
+    videoB.fire('seeked');
+    assert.ok(flingControlRef.current);
+    assert.equal(videoB.currentTime, FLING_STANDUP_SEC);
+    assert.equal(videoB.playbackRate, 1);
+    assert.equal(videoB.ontimeupdate, null, '恢复段不再由变球阶段回调改倍速');
+});
+
+test('落定发生在 metadata 定位之后、seeked 就绪之前：就绪回调仍会跳到起立段', () => {
+    const { play, videoB, flingSettledRef } = makePlayerLayer();
+    play(FLING, true);
+    videoB.onloadedmetadata();
+    assert.equal(videoB.currentTime, FLING_FORM_START_SEC);
+    assert.equal(videoB.playbackRate, FLING_FORM_RATE);
+    flingSettledRef.current = true;
+    videoB.fire('seeked');
+    assert.equal(videoB.currentTime, FLING_STANDUP_SEC);
+    assert.equal(videoB.playbackRate, 1);
+    assert.equal(videoB.ontimeupdate, null);
+});
+
+test('甩动后停住超过 120ms 再松手不触发惯性甩出', () => {
+    const samples = [
+        { t: 1000, x: 0 },
+        { t: 1050, x: 200 },
+    ];
+    assert.ok(estimateVelocity(samples, 1050), '窗口内应算出速度');
+    assert.equal(estimateVelocity(samples, 2000), null, '松手时刻距最后采样超过 120ms 应视为静止');
+    const here = fileURLToPath(new URL('.', import.meta.url));
+    const src = readFileSync(`${here}/../src/client/interactions.js`, 'utf8');
+    assert.match(
+        src,
+        /estimateVelocity\(dragSamplesRef\.current,\s*performance\.now\(\)\)/,
+        'pointerup 必须传入松手时刻，否则停顿时间会被忽略'
+    );
+});
+
 function makeRuntime(overrides) {
     const refs = {
         moveRef: { current: null },
@@ -196,6 +247,7 @@ function makeRuntime(overrides) {
         greetAfterMoveRef: { current: false },
         fxRef: { current: null },
         flingControlRef: { current: null },
+        flingSettledRef: { current: false },
     };
     const calls = {
         playNext: [],
@@ -390,10 +442,29 @@ test('无阶段控制器（静态帧降级）保持原落定逻辑', () => {
     }
 });
 
+test('控制器尚未就绪就落定：记录落定状态，视频晚到后可直接起立', () => {
+    const { rt, refs, calls } = makeRuntime();
+    refs.flingSettledRef.current = true; // 脏状态：新一次甩出必须重置
+    const raf = installRaf();
+    try {
+        rt.startInertia(0.001, 0, 500, 400);
+        assert.equal(refs.flingSettledRef.current, false, '新甩出开始应清除上次落定状态');
+        raf.nextFrame();
+        assert.equal(calls.settle, 1);
+        assert.equal(refs.flingSettledRef.current, true, 'controller 缺失时也要记录落定');
+        assert.equal(calls.playNext.length, 0, '等待变球视频就绪后再处理');
+    } finally {
+        raf.restore();
+    }
+});
+
 test('装配：变球控制器同时传入播放器与惯性运行时', () => {
     const here = fileURLToPath(new URL('.', import.meta.url));
     const src = readFileSync(`${here}/../src/client/whale-pet.js`, 'utf8');
-    assert.match(src, /useVideoLayer\(videoARef, videoBRef, endedRef, flingControlRef\)/);
+    assert.match(
+        src,
+        /useVideoLayer\(\s*videoARef,\s*videoBRef,\s*endedRef,\s*flingControlRef,\s*flingSettledRef\s*\)/
+    );
     const motionAt = src.indexOf('var motionRuntime = useMotionRuntime({');
     assert.ok(motionAt >= 0);
     const deps = src.slice(motionAt, src.indexOf('});', motionAt));
