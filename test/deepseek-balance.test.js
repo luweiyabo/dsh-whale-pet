@@ -30,3 +30,12 @@ test('不显示格式错误或无文档依据的余额值', () => {
     );
     assert.deepEqual(parseDeepSeekBalances(null), []);
 });
+
+test('DeepSeek 余额字符串支持指数写法并展开为普通十进制', () => {
+    assert.deepEqual(
+        parseDeepSeekBalances({
+            balance_infos: [{ currency: 'USD', total_balance: '5e-7' }],
+        }),
+        [{ currency: 'USD', total: '0.0000005' }]
+    );
+});

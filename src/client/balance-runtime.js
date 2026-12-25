@@ -302,6 +302,7 @@ export function useBalanceRuntime(deps) {
                         mb.quota = {
                             status: (d && d.status) || 'unavailable',
                             error: d && d.error,
+                            errorCode: d && (d.errorCode || d.error || null),
                         };
                     }
                     showMeterBubble();

@@ -41,6 +41,7 @@ const {
     INERTIA_TAU,
     BOUNCE_RESTITUTION,
     GREET_ANIM,
+    formatMeterText,
     isSafeRegexPattern,
     intentActionIsOnce,
     mergeConfig,
@@ -295,4 +296,67 @@ test('通知配置：只有一个总开关，坏值回落默认', () => {
     assert.equal(mergeConfig({ notify: { enabled: false } }).notify.enabled, false);
     assert.equal(mergeConfig({ notify: { enabled: 'nope' } }).notify.enabled, true);
     assert.equal(mergeConfig({ notify: null }).notify.enabled, true);
+});
+
+test('套餐额度查询失败时保留 errorCode 并显示具体错误而不是“套餐/订阅计费”', () => {
+    const labels = {
+        balance: '余额 ',
+        plan: '套餐/订阅计费，不适用余额查询',
+        failed: '查询失败',
+        errors: { auth: '凭据被拒绝', upstream: '接口返回错误', 'missing-key': 'API key 未配置' },
+    };
+    const text = formatMeterText(
+        { status: 'plan', providerLabel: 'MiniMax', quota: { status: 'error', errorCode: 'auth' } },
+        labels
+    );
+    assert.equal(text, '余额 MiniMax · 凭据被拒绝');
+    assert.match(
+        formatMeterText(
+            { status: 'plan', providerLabel: 'GLM', quota: { status: 'error', errorCode: 'quota' } },
+            labels
+        ),
+        /接口返回错误/
+    );
+    assert.equal(
+        formatMeterText(
+            { status: 'plan', providerLabel: 'Kimi Coding', quota: { status: 'unavailable' } },
+            labels
+        ),
+        '余额 Kimi Coding · 套餐/订阅计费，不适用余额查询'
+    );
+});
+
+test('配置命名空间缺失时不发布默认配置，重试到真实配置后才发布（保留位置恢复时机）', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    let calls = 0;
+    const api = {
+        settings: {
+            describe: async () => {
+                calls += 1;
+                if (calls === 1) return { result: { ok: true, value: { namespaces: [] } } };
+                return {
+                    result: {
+                        ok: true,
+                        value: {
+                            namespaces: [{ ns: 'whale-pet', value: { posX: 0.4, posY: 0.6 } }],
+                        },
+                    },
+                };
+            },
+            update: async () => ({}),
+        },
+    };
+    const store = createConfigStore(api);
+    const seen = [];
+    store.subscribe((v) => seen.push(v));
+    store.load();
+    for (let i = 0; i < 8; i += 1) await Promise.resolve();
+    assert.equal(calls, 1);
+    assert.equal(seen.length, 0, '首次缺失命名空间不能发布默认配置（否则位置恢复会被提前锁死）');
+    t.mock.timers.tick(2000);
+    for (let i = 0; i < 8; i += 1) await Promise.resolve();
+    assert.equal(calls, 2);
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0].posX, 0.4);
+    assert.equal(seen[0].posY, 0.6);
 });

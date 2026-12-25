@@ -391,6 +391,13 @@ window.__ModuleLoader__.load({
                 var summary = quotaSummary(mb.quota, labels);
                 if (!summary && mb.quota && mb.quota.status === 'consent-required')
                     return head + (labels.consent || labels.plan || labels.unsupported);
+                if (!summary && mb.quota && mb.quota.status === 'error') {
+                    var quotaErr =
+                        labels.errors && mb.quota.errorCode ? labels.errors[mb.quota.errorCode] : '';
+                    if (!quotaErr && mb.quota.errorCode === 'quota' && labels.errors)
+                        quotaErr = labels.errors.upstream;
+                    return head + (quotaErr || labels.failed || labels.plan || labels.unsupported);
+                }
                 return head + (summary || labels.plan || labels.unsupported);
             }
             var reason = labels.errors && mb.errorCode ? labels.errors[mb.errorCode] : '';
@@ -561,24 +568,28 @@ window.__ModuleLoader__.load({
                             var payload = res && res.result && res.result.ok ? res.result.value : null;
                             var list = (payload && payload.namespaces) || [];
                             var ns = list.find((n) => n.ns === 'whale-pet');
-                            publish(ns ? ns.value : null);
-                            // 命名空间缺失或加载失败：2s 后重试一次（宿主注册/连接可能晚于本次调用）
-                            if (!ns && !retried) {
-                                retried = true;
-                                setTimeout(() => {
-                                    load();
-                                }, 2000);
+                            if (!ns) {
+                                // 命名空间缺失（宿主注册/连接可能晚于本次调用）：不要发布默认配置，
+                                // 否则依赖“真实配置到达”的一次性状态（如位置恢复）会被默认值提前锁死。
+                                if (!retried) {
+                                    retried = true;
+                                    setTimeout(() => {
+                                        load();
+                                    }, 2000);
+                                }
+                                return value;
                             }
+                            publish(ns.value);
                             return value;
                         })
                         .catch(() => {
-                            value = null;
                             if (!retried) {
                                 retried = true;
                                 setTimeout(() => {
                                     load();
                                 }, 2000);
                             }
+                            return value;
                         })
                         .finally(() => {
                             loading = null;
@@ -664,6 +675,10 @@ window.__ModuleLoader__.load({
                 upload(file) {
                     if (!file || typeof file.name !== 'string')
                         return Promise.reject(new Error('invalid-file'));
+                    var actionStem = file.name.replace(/\.[^.]+$/, '');
+                    if (!actionStem || actionStem.length > 64)
+                        return Promise.reject(new Error('invalid-file-name'));
+                    if (ANIM_BY_ID[actionStem]) return Promise.reject(new Error('file-exists'));
                     return fetch('/whale-pet/api/actions/upload?name=' + encodeURIComponent(file.name), {
                         method: 'POST',
                         headers: { 'content-type': file.type || 'application/octet-stream' },

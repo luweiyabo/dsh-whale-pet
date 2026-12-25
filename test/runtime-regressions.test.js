@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createBehaviorChain } from '../src/client/behavior-chain.js';
 import { useBalanceRuntime } from '../src/client/balance-runtime.js';
 import { channelDecision } from '../src/client/notify.js';
-import { createEnv, LEADER_KEY } from '../src/client/env.js';
+import { createEnv, edgeZoneHit, leaderDecision, LEADER_KEY } from '../src/client/env.js';
 
 const plainReact = { useCallback: (fn) => fn };
 
@@ -214,7 +214,7 @@ function createHookHarness() {
     };
 }
 
-test('隐藏标签释放主标签租约，不阻止活跃标签接管宠物', (t) => {
+test('隐藏主标签保留租约以维持后台事件订阅/系统通知，可见标签可接管', (t) => {
     t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'] });
     const previousWindow = globalThis.window;
     const previousDocument = globalThis.document;
@@ -252,25 +252,64 @@ test('隐藏标签释放主标签租约，不阻止活跃标签接管宠物', (t
         assert.equal(harness.states[0], true, '可见标签应成为主标签');
         assert.ok(store.has(LEADER_KEY), '主标签应写入租约');
 
-        // 切到其他标签：当前标签隐藏后必须释放租约并退出主标签
+        // 切到其他标签/最小化：隐藏主标签保留租约（后台事件订阅与系统通知不能断），
+        // 但把 visible 标为 false，供可见标签用 leaderDecision 接管显示。
         fakeDocument.visibilityState = 'hidden';
         for (const fn of (listeners.visibilitychange || []).slice()) fn();
-        assert.equal(harness.states[0], false, '隐藏后应退出主标签');
-        assert.equal(store.has(LEADER_KEY), false, '隐藏后必须释放租约，让活跃标签接管');
-        // 隐藏期间的心跳也不能重新占位
+        assert.equal(harness.states[0], true, '隐藏主标签应保持主标签以继续接收后台事件');
+        assert.ok(store.has(LEADER_KEY), '隐藏主标签保留租约');
+        assert.equal(JSON.parse(store.get(LEADER_KEY)).visible, false, '租约标记隐藏状态以便可见标签接管');
         t.mock.timers.tick(2000);
-        assert.equal(store.has(LEADER_KEY), false, '隐藏标签不能续约');
+        assert.equal(harness.states[0], true, '隐藏期间继续续约');
+        assert.equal(JSON.parse(store.get(LEADER_KEY)).visible, false);
 
-        // 切回该标签：立即重新申请主标签
+        // 模拟另一个可见标签成为主标签：当前标签收到 storage 事件后让位
+        const other = { id: 'wp-other-visible', ts: Date.now(), visible: true };
+        store.set(LEADER_KEY, JSON.stringify(other));
+        for (const fn of (listeners.storage || []).slice()) fn({ key: LEADER_KEY });
+        assert.equal(harness.states[0], false, '存在另一个可见主标签时应让位');
+        assert.deepEqual(JSON.parse(store.get(LEADER_KEY)), other, '让位不能删除别人的租约');
+
+        // 切回该标签：对方可见租约仍有效时继续让位；若对方已隐藏则可接管
         fakeDocument.visibilityState = 'visible';
         for (const fn of (listeners.visibilitychange || []).slice()) fn();
-        assert.equal(harness.states[0], true, '回到前台应重新成为主标签');
-        assert.ok(store.has(LEADER_KEY));
+        assert.equal(harness.states[0], false);
+        store.set(LEADER_KEY, JSON.stringify({ ...other, visible: false }));
+        for (const fn of (listeners.storage || []).slice()) fn({ key: LEADER_KEY });
+        assert.equal(harness.states[0], true, '可见标签应接管隐藏标签的租约');
+        assert.equal(JSON.parse(store.get(LEADER_KEY)).visible, true);
         cleanup();
     } finally {
         if (previousWindow === undefined) delete globalThis.window;
         else globalThis.window = previousWindow;
         if (previousDocument === undefined) delete globalThis.document;
         else globalThis.document = previousDocument;
+    }
+});
+
+test('leaderDecision：隐藏主标签续约、隐藏标签不抢可见主标签、可见标签接管隐藏租约', () => {
+    const now = 100000;
+    assert.equal(leaderDecision(null, 'a', false, now), 'claim');
+    assert.equal(leaderDecision({ id: 'a', ts: now, visible: false }, 'a', false, now), 'claim');
+    assert.equal(leaderDecision({ id: 'b', ts: now, visible: true }, 'a', false, now), 'yield');
+    assert.equal(leaderDecision({ id: 'b', ts: now, visible: false }, 'a', false, now), 'yield');
+    assert.equal(leaderDecision({ id: 'b', ts: now, visible: true }, 'a', true, now), 'yield');
+    assert.equal(leaderDecision({ id: 'b', ts: now, visible: false }, 'a', true, now), 'claim');
+});
+
+test('edgeZoneHit 只把视口内的边缘带视为召回区', () => {
+    const previousWindow = globalThis.window;
+    globalThis.window = { innerWidth: 1000, innerHeight: 800 };
+    try {
+        assert.equal(edgeZoneHit(995, 300, 'right'), true);
+        assert.equal(edgeZoneHit(1200, 300, 'right'), false, '拖出右边界松手不应误留 peek');
+        assert.equal(edgeZoneHit(-5, 300, 'left'), false);
+        assert.equal(edgeZoneHit(5, 300, 'left'), true);
+        assert.equal(edgeZoneHit(300, 795, 'bottom'), true);
+        assert.equal(edgeZoneHit(300, 900, 'bottom'), false);
+        assert.equal(edgeZoneHit(300, -1, 'top'), false);
+    } finally {
+        if (previousWindow === undefined) delete globalThis.window;
+        else globalThis.window = previousWindow;
     }
 });

@@ -910,7 +910,10 @@ export function createAnimationCatalog() {
     var setCustomAnims = (list) => {
         customById = {};
         (list || []).forEach((a) => {
-            if (a && a.id) customById[a.id] = a;
+            // 防御：内置 id 优先且不能被自定义同名项遮蔽；超过规则/动作池 64 字符
+            // 上限的 id 也不注册（宿主已过滤，这里兜底旧宿主/手工目录）。
+            if (!a || !a.id || ANIM_BY_ID[a.id] || String(a.id).length > 64) return;
+            customById[a.id] = a;
         });
     };
     /** 统一取动画条目：内置 → ANIMS 条目；自定义 → 合成 {id,name,category:'custom'}；未知 → null */

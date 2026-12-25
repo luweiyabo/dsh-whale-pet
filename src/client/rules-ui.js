@@ -2,9 +2,22 @@
  * 触发规则编辑器：词汇表、模板、条件摘要与规则列表。
  * 事件匹配/冷却在 activity.js；依赖由 createRulesUi(deps) 注入。
  */
+/** 简单模式只支持「事件类型 + 可选 toolName contains」；其它条件必须在高级模式编辑。 */
+export function condsAreSimple(conds) {
+    var list = conds || [];
+    return (
+        list.length >= 1 &&
+        list.length <= 2 &&
+        list.filter((c) => c.field === 'type' && c.op === 'eq').length === 1 &&
+        list.every(
+            (c) => (c.field === 'type' && c.op === 'eq') || (c.field === 'toolName' && c.op === 'contains')
+        )
+    );
+}
+
 export function createRulesUi({ h, react, kit, normalizeRule, isSafeRegexPattern, localizedAnimName }) {
-    var { useState } = react;
-    var { ActionPicker, IconX, IconPlus, IconPlay } = kit;
+    var { useState, useEffect } = react;
+    var { ActionPicker, IconX, IconPlus, IconPlay, NumInput } = kit;
 
     // ---- 规则编辑词汇表（字段/op/事件类型下拉数据源） ----
     var FIELD_OPTS = [
@@ -128,14 +141,7 @@ export function createRulesUi({ h, react, kit, normalizeRule, isSafeRegexPattern
         var [bubble, setBubble] = useState(rule.bubble || '');
         var [actions, setActions] = useState((rule.actions || []).slice());
         var [touched, setTouched] = useState(false);
-        var simpleRule =
-            (rule.when || []).length >= 1 &&
-            (rule.when || []).length <= 2 &&
-            (rule.when || []).filter((c) => c.field === 'type' && c.op === 'eq').length === 1 &&
-            (rule.when || []).every(
-                (c) =>
-                    (c.field === 'type' && c.op === 'eq') || (c.field === 'toolName' && c.op === 'contains')
-            );
+        var simpleRule = condsAreSimple(rule.when);
         var [advanced, setAdvanced] = useState(!isNew && !simpleRule);
         var patch = (fn) => {
             setTouched(true);
@@ -209,7 +215,11 @@ export function createRulesUi({ h, react, kit, normalizeRule, isSafeRegexPattern
         // 保存按钮必须反映 normalizeRule 的结果：自定义字段为空/超长等会返回 null，
         // 旧实现按钮照常可点、点了却没有任何反馈（用户以为按钮坏了）。
         var built = build();
-        var canSave = conds.length >= 1 && !regexErr && !!built;
+        // normalizeRule 会过滤超过 64 字符/空 id 等非法 action；若保存结果与当前
+        // 列表数量不一致，说明有条目会被静默丢弃，禁用保存并提示用户先移除。
+        var actionsPreserved =
+            !built || !Array.isArray(built.actions) || built.actions.length === actions.length;
+        var canSave = conds.length >= 1 && !regexErr && !!built && actionsPreserved;
         var fieldSelect = (c, i) => {
             var known = FIELD_OPTS.some((f) => f[0] === c.field) || c.field === '';
             return h(
@@ -265,9 +275,13 @@ export function createRulesUi({ h, react, kit, normalizeRule, isSafeRegexPattern
                                             className: 'wp-rule-btn',
                                             onClick: () =>
                                                 patch(() => {
+                                                    var tplConds = tpl[1].map((c) => ({ ...c }));
                                                     setName(t(tpl[0]));
-                                                    setConds(tpl[1].map((c) => ({ ...c })));
+                                                    setConds(tplConds);
                                                     setActions((tpl[2] || []).slice());
+                                                    // 模板含简单模式无法表达的条件（如 tplToolErr 的
+                                                    // data.error exists）时自动进高级模式，避免条件被隐藏。
+                                                    setAdvanced(!condsAreSimple(tplConds));
                                                 }),
                                         },
                                         t(tpl[0])
@@ -367,7 +381,9 @@ export function createRulesUi({ h, react, kit, normalizeRule, isSafeRegexPattern
                                     children: [
                                         h(ActionPicker, {
                                             value: actions,
-                                            options,
+                                            options: (options || []).filter(
+                                                (id) => typeof id === 'string' && id.length <= 64
+                                            ),
                                             onChange: (v) => patch(() => setActions(v)),
                                             t,
                                         }),
@@ -385,7 +401,11 @@ export function createRulesUi({ h, react, kit, normalizeRule, isSafeRegexPattern
                         type: 'button',
                         className: 'wp-rule-btn wp-rule-advanced',
                         'aria-expanded': advanced,
-                        onClick: () => setAdvanced(!advanced),
+                        disabled: advanced && !condsAreSimple(conds),
+                        onClick: () => {
+                            if (advanced && !condsAreSimple(conds)) return;
+                            setAdvanced(!advanced);
+                        },
                     },
                     advanced ? t('hideAdvanced') : t('advancedMode')
                 ),
@@ -469,18 +489,12 @@ export function createRulesUi({ h, react, kit, normalizeRule, isSafeRegexPattern
                                     inline(
                                         'cd',
                                         t('ruleCooldown'),
-                                        h('input', {
-                                            type: 'number',
-                                            min: 1,
-                                            step: 1,
-                                            className: 'wp-sf-input',
+                                        h(NumInput, {
                                             value: cooldownSec,
-                                            onChange: (e) =>
-                                                patch(() =>
-                                                    setCooldownSec(
-                                                        Math.max(1, parseInt(e.target.value, 10) || 1)
-                                                    )
-                                                ),
+                                            step: '1',
+                                            min: 1,
+                                            max: 3600,
+                                            onChange: (v) => patch(() => setCooldownSec(v)),
                                         }),
                                         t('hintRuleCooldown'),
                                         t('ruleSecondsShort')
@@ -489,18 +503,12 @@ export function createRulesUi({ h, react, kit, normalizeRule, isSafeRegexPattern
                                         inline(
                                             'hold',
                                             t('ruleHold'),
-                                            h('input', {
-                                                type: 'number',
-                                                min: 0,
-                                                step: 1,
-                                                className: 'wp-sf-input',
+                                            h(NumInput, {
                                                 value: holdSec,
-                                                onChange: (e) =>
-                                                    patch(() =>
-                                                        setHoldSec(
-                                                            Math.max(0, parseInt(e.target.value, 10) || 0)
-                                                        )
-                                                    ),
+                                                step: '1',
+                                                min: 0,
+                                                max: 60,
+                                                onChange: (v) => patch(() => setHoldSec(v)),
                                             }),
                                             t('hintRuleHold'),
                                             t('ruleSecondsShort')
@@ -581,9 +589,17 @@ export function createRulesUi({ h, react, kit, normalizeRule, isSafeRegexPattern
     // ruleRuntime；SSR/无运行时环境为安全默认值）
     function RulesSection({ rules, onPatch, t, options, ruleUi }) {
         var [editing, setEditing] = useState(null); // null | { isNew, rule }
+        var [, tickNow] = useState(0);
         var firedAt = (ruleUi && ruleUi.firedAt) || {};
         var onTest = ruleUi && ruleUi.onTest;
         var update = (next) => onPatch((d) => ({ ...d, rules: next }));
+        var hasFired = Object.keys(firedAt).length > 0;
+        // “上次触发 Ns”需要每秒刷新，否则界面会永远停在触发那一刻的相对时间。
+        useEffect(() => {
+            if (!hasFired || editing) return;
+            var timer = setInterval(() => tickNow((n) => n + 1), 1000);
+            return () => clearInterval(timer);
+        }, [hasFired, !!editing]);
         var now = Date.now();
         return h('div', { key: 'rules' }, [
             !editing &&
@@ -750,5 +766,13 @@ export function createRulesUi({ h, react, kit, normalizeRule, isSafeRegexPattern
     // 3→钳成 220 →再键成 2200→钳成 900，根本无法用键盘输入常见值。
     // 现在保留本地字符串草稿，只在失焦/回车时解析并钳制后提交。
 
-    return { RuleEditor, RulesSection, EVENT_TYPES, RULE_TEMPLATES, relTime, condSummary };
+    return {
+        RuleEditor,
+        RulesSection,
+        EVENT_TYPES,
+        RULE_TEMPLATES,
+        relTime,
+        condSummary,
+        condsAreSimple,
+    };
 }
