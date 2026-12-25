@@ -294,8 +294,12 @@ export function createWhalePet(deps) {
         }
 
         // ---- 显示参数（设置配置优先，patch 配置兜底，最后代码默认） ----
-        var size = (cfg && cfg.size) || (config && config.size) || 462; // 舞台宽度（px），高 = 宽×9/16 ≈ 260
-        var corner = (cfg && cfg.position) || (config && config.position) || 'bottom-right'; // 默认角落
+        // cfg 未加载完成前回落到 patch 配置；只接受合法类型，避免宿主把回退配置
+        // 包装成对象时把 stage 尺寸/角落渲染成 "[object Object]"。
+        var fallbackSize = config && typeof config.size === 'number' ? config.size : 462;
+        var fallbackCorner = config && typeof config.position === 'string' ? config.position : 'bottom-right';
+        var size = cfg && typeof cfg.size === 'number' ? cfg.size : fallbackSize; // 舞台宽度（px），高 = 宽×9/16 ≈ 260
+        var corner = cfg && typeof cfg.position === 'string' ? cfg.position : fallbackCorner; // 默认角落
         var halfW = size / 2;
         var halfH = (size * 9) / 16 / 2;
         var stageH = (size * 9) / 16;
@@ -365,6 +369,8 @@ export function createWhalePet(deps) {
         // 设置/插件配置页在场：跨 React root 的共享 store（配置卡片挂载时置位）。
         // 收起整个桌宠层（舞台 + 通知栈），避免 fixed 覆盖层挡住配置页控件。
         var settingsPanelVisible = useSettingsPanelOpen();
+        var settingsPanelRef = useRef(settingsPanelVisible);
+        settingsPanelRef.current = settingsPanelVisible;
         // 静态帧降级：只在 Safari / iOS WebKit 上为 true（一次判定，运行期不变）
         var staticMode = useState(detectStaticFallback)[0];
         // 页面可见性：后台标签页暂停视频与余额轮询
@@ -375,6 +381,9 @@ export function createWhalePet(deps) {
         // peek：隐藏时指针靠近所在边缘 → 露出可见条（召回），便于抓回
         var [hide, setHide] = useState({ active: false, edge: null });
         var [peek, setPeek] = useState(false);
+        // peek 为 true 时指针沿边缘移动，setPeek(true) 不会触发重渲染；用递增计数
+        // 强制刷新，让召回露出条跟随指针（rootStyle 读取 pointerRef 的坐标）。
+        var [, tickPeek] = useState(0);
         var hideRef = useRef(hide);
         hideRef.current = hide;
         var pointerRef = useRef({ x: -1, y: -1 }); // 最近一次指针位置（召回露出时跟随）
@@ -700,10 +709,14 @@ export function createWhalePet(deps) {
                     waitingNotifyRef.current.set(entry.sessionId, Date.now());
                 }
                 var cfgNow = cfgRef.current || DEFAULT_CONFIG;
+                // 只有桌宠舞台实际渲染时页内气泡才可见；visible=false 或设置页在场时
+                // 降级为系统通知/提示音，不能让通知静默淹没在未渲染的组件里。
+                var bubbleAvailable =
+                    pageVisible() && pageFocused() && cfgNow.visible !== false && !settingsPanelRef.current;
                 var decision = notifyDecision({
                     kind: entry.kind,
                     notify: cfgNow.notify || DEFAULT_NOTIFY,
-                    visible: pageVisible(),
+                    visible: bubbleAvailable,
                     focused: pageFocused(),
                     sessionId: entry.sessionId,
                     currentSessionId: currentSessionRef.current,
@@ -781,7 +794,12 @@ export function createWhalePet(deps) {
                 // 当前会话的「完成」只出气泡不响；其它情况（失败/待确认/其它会话）补一声
                 if (entry.kind !== 'done' || entry.sessionId !== currentSessionRef.current) chime();
                 showNotifyBubble(msg, entry.sessionId, entry.kind === 'waiting');
-                if (!dragRef.current.active && !hideRef.current.active) {
+                if (
+                    !dragRef.current.active &&
+                    !hideRef.current.active &&
+                    animRef.current !== FLING &&
+                    !(inertiaRef.current && inertiaRef.current.active)
+                ) {
                     playNext(
                         entry.kind === 'error'
                             ? 'jump_scare'
@@ -1036,16 +1054,19 @@ export function createWhalePet(deps) {
                         if (dragRef.current.active || dragRef.current.dragging) return;
                         if (animRef.current === DRAG || clicksFade.indexOf(animRef.current) !== -1) return;
                         if (hideRef.current.active) return;
+                        if (animRef.current === FLING || (inertiaRef.current && inertiaRef.current.active))
+                            return;
                         pickNext();
                     }
                     return;
                 }
-                // 用户交互优先：拖拽中/交互动画播放中/隐藏中不抢占
+                // 用户交互优先：拖拽中/交互动画播放中/隐藏中/抛掷惯性滑行中不抢占
                 var clicksNow =
                     (cfgRef.current && cfgRef.current.pools && cfgRef.current.pools.clicks) || CLICKS;
                 if (dragRef.current.active || dragRef.current.dragging) return;
                 if (animRef.current === DRAG || clicksNow.indexOf(animRef.current) !== -1) return;
                 if (hideRef.current.active) return;
+                if (animRef.current === FLING || (inertiaRef.current && inertiaRef.current.active)) return;
                 var nextAnim = pickFrom(pool);
                 if (!nextAnim) {
                     // 防御：池已过滤仍无可播放动作 → 回落自主链（不打断当前播放）
@@ -1363,14 +1384,16 @@ export function createWhalePet(deps) {
             return () => window.removeEventListener('resize', onResize);
         }, []);
 
-        // ---- 屏幕边缘召回：隐藏时指针靠近所在边缘 → 露出可见条 ----
-        // 只更新 pointerRef（轻量）；进入/离开召回区时 setPeek 切换渲染。
-        // React 对相同值会 bail out，指针在区内连续移动不会频繁重渲染。
+        // ---- 屏幕边缘召回：隐藏时指针靠近所在边缘 → 露出可见条并跟随指针 ----
+        // pointerRef 更新位置；peek 命中时用 tickPeek 强制重渲染（即使 peek 已是 true），
+        // 否则指针沿边缘移动时 setPeek(true) 被 React bail out，露出条会停在原位置。
         useEffect(() => {
             var onMove = (e) => {
                 pointerRef.current = { x: e.clientX, y: e.clientY };
                 if (!hideRef.current.active) return;
-                setPeek(edgeZoneHit(e.clientX, e.clientY, hideRef.current.edge));
+                var hit = edgeZoneHit(e.clientX, e.clientY, hideRef.current.edge);
+                setPeek(hit);
+                if (hit) tickPeek((n) => n + 1);
             };
             window.addEventListener('mousemove', onMove);
             return () => window.removeEventListener('mousemove', onMove);

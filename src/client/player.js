@@ -91,6 +91,10 @@ export function createPlayer({
                     return;
                 }
 
+                // 新动画开始加载后，旧前景视频即使在新视频就绪前播完，也不能再把
+                // 这次 ended 误记成新动画（animRef 已是新 id）播完；先摘掉旧 ended。
+                var oldFrontEl = frontRef.current === 0 ? videoARef.current : videoBRef.current;
+                if (oldFrontEl && oldFrontEl !== el) oldFrontEl.onended = undefined;
                 // 任何切换都先失效上一段变球的阶段控制，避免惯性运行时操作旧元素。
                 if (flingControlRef) flingControlRef.current = null;
                 el.dataset.anim = anim;

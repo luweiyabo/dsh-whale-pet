@@ -71,6 +71,10 @@ export function useMotionRuntime(deps) {
         react,
     } = deps;
     var { useRef, useEffect } = react;
+    // 动画驱动移动时的最新位置（相对窗口比例）。用于：
+    //   - currentCenterX/Y 在位移途中读取真实位置而不是旧 customPos；
+    //   - stopDrive 被打断时把当前位置提交为 customPos，避免下次移动从旧位置起跳。
+    var movePosRef = useRef(null);
 
     // ============================================================================
     // 移动系统 —— 动画提供姿态，代码驱动位置
@@ -79,6 +83,9 @@ export function useMotionRuntime(deps) {
     // customPos 存"相对窗口比例"（rx = centerX/innerWidth），渲染/驱动时乘当前
     // 窗口尺寸 → resize 后宠物保持相对位置。
     var currentCenterX = () => {
+        if (moveRef.current !== null && movePosRef.current) {
+            return movePosRef.current.rx * window.innerWidth;
+        }
         var cp = customPosRef.current;
         if (cp) return cp.rx * window.innerWidth;
         var rootEl = rootRef.current;
@@ -86,6 +93,9 @@ export function useMotionRuntime(deps) {
         return window.innerWidth - 24 - halfW;
     };
     var currentCenterY = () => {
+        if (moveRef.current !== null && movePosRef.current) {
+            return movePosRef.current.ry * window.innerHeight;
+        }
         var cp = customPosRef.current;
         if (cp) return cp.ry * window.innerHeight;
         var rootEl = rootRef.current;
@@ -171,6 +181,7 @@ export function useMotionRuntime(deps) {
             };
         };
         var writePos = (pos) => {
+            movePosRef.current = pos;
             var rootEl = rootRef.current;
             if (!rootEl) return;
             // 每帧用"当前窗口尺寸 × 比例"算实际坐标——resize 后自动跟随
@@ -181,6 +192,7 @@ export function useMotionRuntime(deps) {
         };
         var finishAt = (pos) => {
             moveRef.current = null;
+            movePosRef.current = null;
             setCustomPos({ rx: pos.rx, ry: pos.ry });
         };
         // 视频时钟停走（意图抢占后旧 video 被 pause、或缓冲卡死）时，旧实现会
@@ -232,13 +244,19 @@ export function useMotionRuntime(deps) {
         if (pm && pm.anim === anim) pendingMoveRef.current = null;
     };
 
-    // 停止移动（点击/拖拽打断时调用）：取消计划 + 使 rAF 失效 + 取消帧
+    // 停止移动（点击/拖拽打断时调用）：取消计划 + 使 rAF 失效 + 取消帧；
+    // 若已开始位移，把当前视觉位置提交为 customPos，避免后续渲染/下一次移动回到旧位置。
     var stopDrive = () => {
         pendingMoveRef.current = null;
         moveTokenRef.current++;
         if (moveRef.current !== null) {
             cancelAnimationFrame(moveRef.current);
             moveRef.current = null;
+            var pos = movePosRef.current;
+            movePosRef.current = null;
+            if (pos) setCustomPos({ rx: pos.rx, ry: pos.ry });
+        } else {
+            movePosRef.current = null;
         }
     };
 

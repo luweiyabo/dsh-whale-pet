@@ -360,14 +360,22 @@ export function addUsage(acc, usage) {
     );
     const reasoning = num(usage.reasoning ?? usage.reasoningTokens ?? details.reasoning_tokens);
     const declared = num(usage.total ?? usage.totalTokens ?? usage.total_tokens);
+    // 累加器可能来自 localStorage 恢复（字段可能是字符串/缺失/NaN），逐项数值化，避免
+    // 字符串拼接或 NaN 污染后续用量。
+    const baseInput = num(base.input);
+    const baseOutput = num(base.output);
+    const baseCacheRead = num(base.cacheRead);
+    const baseReasoning = num(base.reasoning);
+    const baseTotal = num(base.total);
+    const baseCalls = num(base.calls);
     return {
-        input: base.input + input,
-        output: base.output + output,
-        cacheRead: base.cacheRead + cacheRead,
-        reasoning: base.reasoning + reasoning,
+        input: baseInput + input,
+        output: baseOutput + output,
+        cacheRead: baseCacheRead + cacheRead,
+        reasoning: baseReasoning + reasoning,
         // 未声明 total 时用 input+output（cacheRead 已包含在 input 里，不重复计）
-        total: base.total + (declared || input + output),
-        calls: base.calls + 1,
+        total: baseTotal + (declared || input + output),
+        calls: baseCalls + 1,
     };
 }
 
@@ -428,10 +436,20 @@ export function sanitizeTurnStats(value) {
     const turn = Number(value.turn);
     if (!Number.isSafeInteger(turn) || turn <= 0) return null;
     if (Number(value.endedAt) > 0) return null;
+    const rawUsage = value.usage && typeof value.usage === 'object' ? value.usage : {};
+    const usage = {
+        input: num(rawUsage.input),
+        output: num(rawUsage.output),
+        cacheRead: num(rawUsage.cacheRead),
+        reasoning: num(rawUsage.reasoning),
+        total: num(rawUsage.total),
+        calls: num(rawUsage.calls),
+    };
+    if (!usage.total) usage.total = usage.input + usage.output;
     return {
         turn,
         startedAt: Math.max(0, Number(value.startedAt) || 0),
         steps: Math.max(0, Math.round(Number(value.steps) || 0)),
-        usage: value.usage && typeof value.usage === 'object' ? value.usage : emptyUsage(),
+        usage,
     };
 }

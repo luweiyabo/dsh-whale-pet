@@ -417,7 +417,7 @@ test('Codex rate_limits 字段容错：used/remaining/reset 秒与绝对时间',
     assert.equal(windows.windows[1].resetAt, futureSeconds * 1000);
 });
 
-test('Codex 旧日志的 resetAt 已过期时置空，不显示假倒计时', () => {
+test('Codex 旧日志的 resetAt 已过期时整窗判过期，不再保留旧 usedPct', () => {
     const now = Date.now();
     const stale = normalizeCodexRateLimits(
         {
@@ -426,9 +426,8 @@ test('Codex 旧日志的 resetAt 已过期时置空，不显示假倒计时', ()
         },
         { nowMs: now - 2 * 3_600_000 }
     );
-    assert.equal(stale.windows[0].usedPct, 42);
-    assert.equal(stale.windows[0].resetAt, null, '两小时前的日志里 60 秒的 reset 已过期');
-    assert.equal(stale.windows[1].resetAt, null, '绝对 reset 时间已过期');
+    assert.deepEqual(stale.windows, [], 'resetAt 已过的窗口不能继续当成当前值');
+    assert.equal(stale.expiredWindows, 2);
     // 采样时刻很新时仍保留 reset。
     const fresh = normalizeCodexRateLimits({ primary: { used_percent: 5, resets_in_seconds: 600 } });
     assert.ok(fresh.windows[0].resetAt > Date.now());
@@ -500,8 +499,8 @@ test('Codex 日志文件 mtime 很旧时丢弃已过期的 reset', async () => {
     try {
         const result = await readCodexQuota();
         assert.equal(result.ok, true);
-        assert.equal(result.windows[0].usedPct, 42);
-        assert.equal(result.windows[0].resetAt, null);
+        assert.deepEqual(result.windows, [], '旧日志里已过期的 reset 窗口整窗丢弃');
+        assert.equal(result.expired, true);
     } finally {
         if (previous === undefined) delete process.env.CODEX_HOME;
         else process.env.CODEX_HOME = previous;
@@ -720,6 +719,75 @@ test('Codex CODEX_HOME：~ 前缀展开到家目录，纯空白回落 ~/.codex �
         else process.env.USERPROFILE = prevProfile;
         if (prevCodex === undefined) delete process.env.CODEX_HOME;
         else process.env.CODEX_HOME = prevCodex;
+        await rm(root, { recursive: true, force: true });
+    }
+});
+
+test('额度来源分类拒绝路由与 baseURL 指向不同官方服务商（防 A 路由 key 发给 B）', () => {
+    assert.equal(
+        classifyQuotaProvider({ route: 'zai', baseURL: 'https://api.minimax.io/anthropic' }),
+        null,
+        'zai 路由配到 MiniMax 官方主机必须拒绝'
+    );
+    assert.equal(
+        classifyQuotaProvider({ route: 'minimax', baseURL: 'https://api.z.ai/api/coding' }),
+        null,
+        'minimax 路由配到 z.ai 官方主机必须拒绝'
+    );
+    assert.equal(
+        classifyQuotaProvider({ route: 'minimax-cn', baseURL: 'https://api.minimax.io/anthropic' }),
+        null
+    );
+    // 未映射的自定义路由仍可按官方主机识别。
+    assert.equal(
+        classifyQuotaProvider({ route: 'my-gateway', baseURL: 'https://api.z.ai/api/coding' }),
+        'glm-intl'
+    );
+});
+
+test('Codex 多文件按事件时间戳选最新样本，而不是按文件 mtime', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'wp-codex-mtime-'));
+    const dir = join(root, 'sessions');
+    await mkdir(dir, { recursive: true });
+    const now = Date.now();
+    const fileA = join(dir, 'a.jsonl');
+    const fileB = join(dir, 'b.jsonl');
+    // A 文件 mtime 更新，但 rate_limits 事件是 2 小时前的 80%
+    await writeFile(
+        fileA,
+        JSON.stringify({
+            timestamp: new Date(now - 2 * 3_600_000).toISOString(),
+            payload: {
+                rate_limits: {
+                    primary: { used_percent: 80, resets_in_seconds: 3600, window_minutes: 300 },
+                },
+            },
+        })
+    );
+    // B 文件 mtime 稍旧，但 rate_limits 事件是 5 分钟前的 10%
+    await writeFile(
+        fileB,
+        JSON.stringify({
+            timestamp: new Date(now - 5 * 60_000).toISOString(),
+            payload: {
+                rate_limits: {
+                    primary: { used_percent: 10, resets_in_seconds: 3600, window_minutes: 300 },
+                },
+            },
+        })
+    );
+    await utimes(fileA, new Date(now), new Date(now));
+    await utimes(fileB, new Date(now - 5 * 60_000), new Date(now - 5 * 60_000));
+    const previous = process.env.CODEX_HOME;
+    process.env.CODEX_HOME = root;
+    try {
+        const result = await readCodexQuota();
+        assert.equal(result.ok, true);
+        assert.equal(result.windows[0].usedPct, 10, '应返回事件时间更新的样本（10%）');
+        assert.ok(result.at >= now - 10 * 60_000);
+    } finally {
+        if (previous === undefined) delete process.env.CODEX_HOME;
+        else process.env.CODEX_HOME = previous;
         await rm(root, { recursive: true, force: true });
     }
 });

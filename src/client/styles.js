@@ -208,7 +208,7 @@ export const PLUGIN_CSS = [
     '.wp-rule-error{color:var(--dsw-alias-label-error);font-size:12px;line-height:1.5;margin:0}',
     '@media (max-width:640px){.wp-sf-body{padding:12px}.wp-sf-field{flex-direction:column;gap:6px}.wp-sf-fieldIntent{align-items:stretch}.wp-sf-label{flex:auto;padding-top:0}.wp-sf-row{grid-template-columns:1fr}.wp-sf-inline{white-space:normal}.wp-rule-timing{grid-template-columns:1fr}.wp-sf-picker{position:fixed;left:12px;right:12px;top:auto;bottom:12px;width:auto;max-width:none}.wp-rule-editor .wp-sf-row,.wp-rule-cond{grid-template-columns:1fr}.wp-rule-cond .wp-sf-select,.wp-rule-cond .wp-sf-input{min-width:100%}}',
     // ===== 设置界面 V2：分区卡片、统一字段节奏、整行活跃程度、摘要式规则 =====
-    '.wp-sf-card{overflow:hidden}.wp-sf-cardOpen{overflow:visible;background:var(--dsw-alias-bg-layer-2)}',
+    '.wp-sf-card{overflow:hidden}.wp-sf-cardOpen{overflow:visible;background:var(--dsw-alias-bg-layer-2)}.wp-sf-cardBare{overflow:visible}',
     '.wp-sf-body{gap:14px;padding:18px;background:var(--dsw-alias-bg-layer-2)}',
     '.wp-sf-panel{border:1px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-layer-3);padding:16px;min-width:0}',
     '.wp-sf-sectionHead{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:14px}',

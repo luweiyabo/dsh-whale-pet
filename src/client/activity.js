@@ -289,19 +289,22 @@ export function createActivitySystem({ normalizeAnimId }) {
             if (c === '+' || c === '*' || c === '?') {
                 var end = at + 1;
                 if (pattern[end] === '?') end += 1;
-                return { next: end };
+                return { next: end, unbounded: c === '+' || c === '*' };
             }
             if (c === '{') {
-                var m = /^\{\d+(?:,\d*)?\}/.exec(pattern.slice(at));
+                var m = /^\{\d+(?:,(\d*))?\}/.exec(pattern.slice(at));
                 if (!m) return null;
                 var next = at + m[0].length;
                 if (pattern[next] === '?') next += 1;
-                return { next: next };
+                return { next: next, unbounded: m[1] === '' };
             }
             return null;
         }
         // 顶层也是隐式分组：{ complex, lastQuantified, hasAtom }
         var frames = [{ complex: false, lastQuantified: false, hasAtom: false }];
+        // 无界量词（+ / * / {n,}）数量：>=3 个时 200 字符输入也可能指数级回溯
+        // （如 .*a.*a.*a.*ab），统一拒绝；\d+\.\d+ 这类两个量词仍允许。
+        var unbounded = 0;
         var i = 0;
         var n = pattern.length;
         while (i < n) {
@@ -309,6 +312,11 @@ export function createActivitySystem({ normalizeAnimId }) {
             if (ch === '\\') {
                 if (i + 1 >= n) return false;
                 var escaped = pattern[i + 1];
+                // 零宽断言不打断相邻量词检测（a?\Ba? 也是灾难性回溯形态）。
+                if (escaped === 'b' || escaped === 'B') {
+                    i += 2;
+                    continue;
+                }
                 if (/[1-9]/.test(escaped) || escaped === 'k') return false;
                 i += 2;
                 var frameEsc = frames[frames.length - 1];
@@ -316,6 +324,7 @@ export function createActivitySystem({ normalizeAnimId }) {
                 var qEsc = readQuantifier(i);
                 if (qEsc) {
                     if (frameEsc.lastQuantified) return false;
+                    if (qEsc.unbounded && ++unbounded > 2) return false;
                     frameEsc.lastQuantified = true;
                     frameEsc.complex = true;
                     i = qEsc.next;
@@ -346,6 +355,7 @@ export function createActivitySystem({ normalizeAnimId }) {
                 var qClass = readQuantifier(i);
                 if (qClass) {
                     if (frameClass.lastQuantified) return false;
+                    if (qClass.unbounded && ++unbounded > 2) return false;
                     frameClass.lastQuantified = true;
                     frameClass.complex = true;
                     i = qClass.next;
@@ -368,6 +378,7 @@ export function createActivitySystem({ normalizeAnimId }) {
                 var qGroup = readQuantifier(i + 1);
                 if (qGroup) {
                     if (parent.lastQuantified || groupComplex) return false;
+                    if (qGroup.unbounded && ++unbounded > 2) return false;
                     parent.lastQuantified = true;
                     parent.complex = true;
                     i = qGroup.next;
@@ -386,14 +397,20 @@ export function createActivitySystem({ normalizeAnimId }) {
                 i += 1;
                 continue;
             }
+            // 锚点为零宽断言：不重置 lastQuantified，避免 a?^a? 这类形态绕过。
+            if (ch === '^' || ch === '$') {
+                i += 1;
+                continue;
+            }
             // 量词出现在没有原子的位置（或连续量词）不合法
             if (ch === '+' || ch === '*' || ch === '?' || (ch === '{' && readQuantifier(i))) return false;
-            // 普通字符（含非量词的 { } 与锚点）视为一个原子
+            // 普通字符（含非量词的 { }）视为一个原子
             var frameAtom = frames[frames.length - 1];
             frameAtom.hasAtom = true;
             var qAtom = readQuantifier(i + 1);
             if (qAtom) {
                 if (frameAtom.lastQuantified) return false;
+                if (qAtom.unbounded && ++unbounded > 2) return false;
                 frameAtom.lastQuantified = true;
                 frameAtom.complex = true;
                 i = qAtom.next;
@@ -506,7 +523,7 @@ export function createActivitySystem({ normalizeAnimId }) {
     // state = { lastFired: {id: ts}, lastToolByStep: {'call:<callId>'|'turn:step': name} }。
     // cooldown 在此钳制（双保险：normalizeRule 已钳，手写数据再兜一次）。
     function matchRules(rules, frame, state, now) {
-        var st = state || { lastFired: {}, lastToolByStep: {} };
+        var st = state || { lastFired: Object.create(null), lastToolByStep: {} };
         var nframe = ruleFrameOf(frame, st.lastToolByStep, now);
         // tool/call 时记账工具名（配对表超 500 项整体重置，防长会话膨胀）
         var nextTool = st.lastToolByStep;
@@ -527,7 +544,9 @@ export function createActivitySystem({ normalizeAnimId }) {
                 Math.max(r.cooldownMs || RULE_MIN_COOLDOWN_MS, RULE_MIN_COOLDOWN_MS),
                 RULE_MAX_COOLDOWN_MS
             );
-            var last = st.lastFired[r.id];
+            var last = Object.prototype.hasOwnProperty.call(st.lastFired, r.id)
+                ? st.lastFired[r.id]
+                : undefined;
             if (last !== undefined && now - last < cd) continue;
             var ok = true;
             for (var j = 0; j < r.when.length; j++) {
@@ -538,7 +557,7 @@ export function createActivitySystem({ normalizeAnimId }) {
             }
             if (!ok) continue;
             if (!touched) {
-                nextLast = Object.assign({}, st.lastFired);
+                nextLast = Object.assign(Object.create(null), st.lastFired);
                 touched = true;
             }
             nextLast[r.id] = now;
@@ -611,12 +630,12 @@ export function createActivitySystem({ normalizeAnimId }) {
     function normalizeRules(list) {
         if (!Array.isArray(list)) return [];
         var out = [];
-        var seen = {}; // id 去重：重复 id 会让 ruleMeta/冷却记账串扰，保留首条
+        var seen = new Set(); // id 去重：重复 id 会让 ruleMeta/冷却记账串扰，保留首条
         // 不按数量截断（宿主 schema 无上限；截断会静默丢用户规则）
         for (var i = 0; i < list.length; i++) {
             var r = normalizeRule(list[i]);
-            if (r && !seen[r.id]) {
-                seen[r.id] = true;
+            if (r && !seen.has(r.id)) {
+                seen.add(r.id);
                 out.push(r);
             }
         }

@@ -51,3 +51,19 @@ test('解析阶跃星辰可用余额并拒绝格式错误的值', () => {
     assert.deepEqual(parseProviderBalances('stepfun', { object: 'account', balance: -1 }), []);
     assert.deepEqual(parseProviderBalances('unknown', {}), []);
 });
+
+test('钱包金额接受指数写法并展开为普通十进制', () => {
+    assert.deepEqual(
+        parseProviderBalances('moonshot', { status: true, data: { available_balance: 5e-7 } }),
+        [{ currency: 'CNY', total: '0.0000005' }],
+        '数字 5e-7 不应被误判为协议错误'
+    );
+    assert.deepEqual(
+        parseProviderBalances('moonshot', { status: true, data: { available_balance: '5e-7' } }),
+        [{ currency: 'CNY', total: '0.0000005' }]
+    );
+    assert.deepEqual(parseProviderBalances('stepfun', { object: 'account', balance: '1.20e2' }), [
+        { currency: 'CNY', total: '120' },
+    ]);
+    assert.deepEqual(parseProviderBalances('stepfun', { object: 'account', balance: '1e1001' }), []);
+});

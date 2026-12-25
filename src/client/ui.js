@@ -93,7 +93,10 @@ export function createUi(deps) {
         loading = false,
     }) {
         var behavior = draft.behavior || {};
-        var customIds = custom && Array.isArray(custom.ids) ? custom.ids : [];
+        var customIds =
+            custom && Array.isArray(custom.ids)
+                ? custom.ids.filter((id) => String(id).length <= 64 && ALL_ANIMS.indexOf(id) === -1)
+                : [];
         // 桌宠层收起由 SettingsCard 负责（覆盖加载中/读取失败状态）。
         var uploadInputRef = useRef(null);
         var [uploadState, setUploadState] = useState({ busy: false, message: null, error: false });
@@ -127,6 +130,15 @@ export function createUi(deps) {
                 setUploadState({ busy: false, message: t('uploadCustomInvalid'), error: true });
                 return;
             }
+            var actionStem = file.name.replace(/\.[^.]+$/, '');
+            if (!actionStem || actionStem.length > 64) {
+                setUploadState({ busy: false, message: t('uploadCustomInvalid'), error: true });
+                return;
+            }
+            if (ALL_ANIMS.indexOf(actionStem) !== -1) {
+                setUploadState({ busy: false, message: t('uploadCustomExists'), error: true });
+                return;
+            }
             if (file.size > 64 * 1024 * 1024) {
                 setUploadState({ busy: false, message: t('uploadCustomTooLarge'), error: true });
                 return;
@@ -138,7 +150,7 @@ export function createUi(deps) {
                     var warnings = customVideoWarnings(meta, file);
                     if (warnings.length) {
                         var list = warnings.map((key) => t(key)).join('；');
-                        if (!window.confirm(t('uploadCustomWarn').replace('{list}', list))) return null;
+                        if (!window.confirm(t('uploadCustomWarn').replace('{list}', () => list))) return null;
                     }
                     return warnings;
                 })
@@ -180,7 +192,8 @@ export function createUi(deps) {
         };
         var deleteCustomAction = (id) => {
             if (!custom || !custom.onDelete) return;
-            if (!window.confirm(t('deleteCustomConfirm').replace('{name}', id))) return;
+            if (ALL_ANIMS.indexOf(id) !== -1) return; // 防御：内置动画 id 不参与自定义删除
+            if (!window.confirm(t('deleteCustomConfirm').replace('{name}', () => id))) return;
             setUploadState({ busy: true, message: t('deletingCustom'), error: false });
             Promise.resolve(custom.onDelete(id))
                 .then(() => {
@@ -878,7 +891,10 @@ export function createUi(deps) {
                     if (store) store.load();
                 } catch (err) {
                     if (err && err.code === 'settings/conflict' && !conflictRetried) {
-                        // 并发写冲突：重读最新配置，只把本次改过的键并进去再写一次。
+                        // 并发写冲突：重读最新配置，把本地相对上次成功快照的全部改动
+                        // （包括本次保存期间产生的更新草稿）并入最新配置后再写一次，
+                        // 不能只用发起保存时的旧 draftToWrite，否则会丢掉保存期间的新编辑。
+                        var baseSnapshot = savedKeyRef.current ? JSON.parse(savedKeyRef.current) : null;
                         var res = await api.settings.describe({});
                         var payload = res && res.result && res.result.ok ? res.result.value : null;
                         var namespaces = (payload && payload.namespaces) || [];
@@ -888,10 +904,12 @@ export function createUi(deps) {
                         }
                         if (!ns) throw err;
                         var fresh = mergeConfig(ns.value);
+                        var latestDraft = draftRef.current || draftToWrite;
+                        var localPatch = diffConfigPatch(baseSnapshot, latestDraft) || {};
                         var merged = Object.assign({}, fresh);
-                        var changed = Object.keys(patch || {});
+                        var changed = Object.keys(localPatch);
                         for (var j = 0; j < changed.length; j += 1)
-                            merged[changed[j]] = draftToWrite[changed[j]];
+                            merged[changed[j]] = localPatch[changed[j]];
                         revisionRef.current = typeof ns.revision === 'number' ? ns.revision : null;
                         savedKeyRef.current = JSON.stringify(fresh);
                         setDraft(merged);
