@@ -180,7 +180,8 @@ export function useInteractions(deps) {
             var rcy = e.clientY - d.offY;
             // 惯性判定：最近 ~120ms 采样估算速度（reduced-motion 用户关闭惯性）
             var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-            var v = estimateVelocity(dragSamplesRef.current);
+            // 传入松手时刻：若用户甩动后停住超过 120ms 再松手，旧采样不应触发惯性甩出。
+            var v = estimateVelocity(dragSamplesRef.current, performance.now());
             // 隐藏中松手不进惯性：反弹会把屏外的宠物钳回屏幕（保持"拖出即藏"语义）
             if (!hideRef.current.active && v && v.speed > INERTIA_MIN_SPEED && !reduced) {
                 setSliding(true);

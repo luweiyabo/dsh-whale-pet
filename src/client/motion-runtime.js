@@ -40,6 +40,7 @@ export function useMotionRuntime(deps) {
         customPosRef,
         facingRef,
         flingControlRef,
+        flingSettledRef,
         flingSpinRate,
         fxBounce,
         fxCoast,
@@ -283,6 +284,7 @@ export function useMotionRuntime(deps) {
     }, [corner]);
     var startInertia = (vx, vy, centerX, centerY) => {
         var cur = inertiaRef.current;
+        if (flingSettledRef) flingSettledRef.current = false; // 新一次甩出开始
         cur.active = true;
         cur.cx = centerX;
         cur.cy = centerY;
@@ -296,6 +298,9 @@ export function useMotionRuntime(deps) {
             var el = fxRef.current;
             if (el) el.style.transform = '';
             fxSettle(); // 滑行落定回弹
+            // 完整记录落定状态：即使变球视频尚未就绪（controller 为空），
+            // 视频就绪后也能直接进入起立恢复段，而不是落定后重播完整变球。
+            if (flingSettledRef) flingSettledRef.current = true;
             // 球停稳即切到起立/恢复段，让“旋转结束后起立”与物理停下同步。
             var ctrl = flingControlRef && flingControlRef.current;
             if (ctrl && typeof ctrl.standUp === 'function') ctrl.standUp();

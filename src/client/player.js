@@ -67,7 +67,7 @@ export function createPlayer({
     // 都被移除 is-front 而全部透明（宠物消失）。
     //
     // endedRef：一次性动画播完的回调（随渲染更新，play 时取最新引用）。
-    function useVideoLayer(videoARef, videoBRef, endedRef, flingControlRef) {
+    function useVideoLayer(videoARef, videoBRef, endedRef, flingControlRef, flingSettledRef) {
         var frontRef = useRef(0); // 当前显示：0=A, 1=B
         var pendingRef = useRef(null); // 加载中的 {anim, once, gen}
         var genRef = useRef(0); // 切换代数
@@ -102,9 +102,12 @@ export function createPlayer({
                 el.onloadedmetadata =
                     anim === FLING
                         ? () => {
-                              // 等待定位到变球段起点后再切入前景，避免短暂闪现人物站姿。
-                              el.playbackRate = FLING_FORM_RATE;
-                              el.currentTime = Math.min(FLING_FORM_START_SEC, Math.max(0, el.duration - 0.1));
+                              // 等待定位到阶段关键帧后再切入前景，避免短暂闪现人物站姿。
+                              // 若物理滑行已落定（资源加载晚于落定），直接定位到起立恢复段。
+                              var settled = !!(flingSettledRef && flingSettledRef.current);
+                              el.playbackRate = settled ? 1 : FLING_FORM_RATE;
+                              var targetSec = settled ? FLING_STANDUP_SEC : FLING_FORM_START_SEC;
+                              el.currentTime = Math.min(targetSec, Math.max(0, el.duration - 0.1));
                           }
                         : null;
                 el.ontimeupdate =
@@ -149,7 +152,17 @@ export function createPlayer({
                     failedAnims.delete(anim); // 加载成功：解除失败冷却（文件恢复后立即可用）
                     if (anim === FLING) {
                         // 从蹲下变球段起播；成型后由运行时的 setRate 接管旋转倍速。
-                        el.playbackRate = FLING_FORM_RATE;
+                        // 若加载期间滑行已落定，则直接进入起立恢复段并保持 1x。
+                        var settledNow = !!(flingSettledRef && flingSettledRef.current);
+                        if (settledNow) {
+                            el.ontimeupdate = null;
+                            el.playbackRate = 1;
+                            if (el.currentTime < FLING_STANDUP_SEC) {
+                                el.currentTime = FLING_STANDUP_SEC;
+                            }
+                        } else {
+                            el.playbackRate = FLING_FORM_RATE;
+                        }
                         if (flingControlRef) {
                             flingControlRef.current = {
                                 el: el,

@@ -389,6 +389,9 @@ export function createWhalePet(deps) {
         // 变球视频阶段控制器（player 在前景变球视频就绪时写入，惯性运行时读取）：
         // 读取播放进度、按物理速度调整旋转倍速、落定时跳到起立恢复段。
         var flingControlRef = useRef(null);
+        // 惯性是否已落定：若变球视频加载晚于物理落定，就绪后直接起立恢复，
+        // 避免停稳后原地重播从蹲下变球到旋转的完整动作。
+        var flingSettledRef = useRef(false);
 
         // ---- 交互/异步读取用的 ref 镜像 ----
         var animRef = useRef(playing.anim);
@@ -912,7 +915,7 @@ export function createWhalePet(deps) {
         };
 
         // ---- 双缓冲层（Safari/iOS 上换成静态帧层，签名一致）----
-        var videoPlay = useVideoLayer(videoARef, videoBRef, endedRef, flingControlRef);
+        var videoPlay = useVideoLayer(videoARef, videoBRef, endedRef, flingControlRef, flingSettledRef);
         var staticLayer = useStaticLayer(endedRef, () => !!pendingMoveRef.current);
         var play = staticMode ? staticLayer.play : videoPlay;
         var staticAnim = staticLayer.anim;
@@ -1458,6 +1461,7 @@ export function createWhalePet(deps) {
             customPosRef,
             facingRef,
             flingControlRef,
+            flingSettledRef,
             flingSpinRate,
             fxBounce,
             fxCoast,
