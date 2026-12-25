@@ -99,7 +99,7 @@ diff --git a/src/client/whale-pet.js b/src/client/whale-pet.js
                  setCfg(v);
              });
              store.load();
-@@ -915,7 +918,13 @@
+@@ -933,7 +936,13 @@
          };
  
          // ---- 双缓冲层（Safari/iOS 上换成静态帧层，签名一致）----
@@ -114,7 +114,7 @@ diff --git a/src/client/whale-pet.js b/src/client/whale-pet.js
          var staticLayer = useStaticLayer(endedRef, () => !!pendingMoveRef.current);
          var play = staticMode ? staticLayer.play : videoPlay;
          var staticAnim = staticLayer.anim;
-@@ -976,7 +985,8 @@
+@@ -994,7 +1003,8 @@
          // 参数经 arbOptsRef 动态读取（设置自动保存即热生效，不重建事件流）。
          useEffect(() => {
              // 非主标签不订阅事件流：同一浏览器多标签会重复订阅、重复播放
@@ -124,7 +124,7 @@ diff --git a/src/client/whale-pet.js b/src/client/whale-pet.js
              var arbiter = createArbiter(arbOptsRef.current);
              var onIntent = (intent) => {
                  var prev = intentRef.current;
-@@ -1005,7 +1015,9 @@
+@@ -1023,7 +1033,9 @@
                  // 规则意图优先用规则自定义气泡文案
                  if (intent !== INTENT.IDLE) {
                      var cNow = cfgRef.current;
@@ -135,7 +135,7 @@ diff --git a/src/client/whale-pet.js b/src/client/whale-pet.js
                          showMeterBubble();
                      } else if (isRule && ruleDef && ruleDef.bubble) {
                          showBubble(ruleDef.bubble);
-@@ -1017,6 +1029,12 @@
+@@ -1035,6 +1047,12 @@
                      }
                  }
                  if (intent === INTENT.IDLE || !pool.length) {
@@ -148,7 +148,7 @@ diff --git a/src/client/whale-pet.js b/src/client/whale-pet.js
                      // 意图消退（或该意图池被清空）：仅从非 IDLE 回落时收尾。
                      // 已完成的一次性意图动作已经进入自主链，不应再次切换；
                      // 尚未完成则让当前视频自然播完。
-@@ -1054,113 +1072,119 @@
+@@ -1075,113 +1093,119 @@
                      return;
                  }
                  intentActionRef.current = { intent: intent, anim: nextAnim, completed: false };
@@ -371,7 +371,7 @@ diff --git a/src/client/whale-pet.js b/src/client/whale-pet.js
              return () => {
                  stop();
                  unsub();
-@@ -1392,10 +1416,18 @@
+@@ -1415,10 +1439,18 @@
                  )
                      return;
                  if (moveToRef.current) moveToRef.current(e.clientX, e.clientY);
@@ -392,7 +392,7 @@ diff --git a/src/client/whale-pet.js b/src/client/whale-pet.js
  
          // ---- 交互动效（倾斜/拖拽形变/弹跳）在 fx-runtime.js ----
          // 必须在 motionRuntime 之前创建并解构：useMotionRuntime 在调用当下按值
-@@ -1514,10 +1546,15 @@
+@@ -1537,10 +1569,15 @@
              DEFAULT_CONFIG,
              FOLLOW_CHANCE,
              IDLE,
@@ -408,7 +408,7 @@ diff --git a/src/client/whale-pet.js b/src/client/whale-pet.js
              localeNowRef,
              pickFrom,
              playNext,
-@@ -1541,6 +1578,7 @@
+@@ -1564,6 +1601,7 @@
              GREET_ANIM,
              IDLE,
              INERTIA_MIN_SPEED,
@@ -416,7 +416,7 @@ diff --git a/src/client/whale-pet.js b/src/client/whale-pet.js
              api,
              balanceEnabled,
              cfgRef,
-@@ -1565,6 +1603,7 @@
+@@ -1588,6 +1626,7 @@
              halfW,
              hideRef,
              inertiaRef,
@@ -424,7 +424,7 @@ diff --git a/src/client/whale-pet.js b/src/client/whale-pet.js
              justDraggedRef,
              lastClickAtRef,
              layout,
-@@ -1604,6 +1643,31 @@
+@@ -1627,6 +1666,31 @@
              menuRefreshBalance,
              menuOpenSettings,
          } = interactions;
