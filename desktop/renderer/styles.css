@@ -9,7 +9,7 @@
 body { margin: 0; font-size: 14px; line-height: 1.5; }
 .pet-page, .pet-page #root { background: transparent; width: 100vw; height: 100vh; overflow: hidden; }
 .pet-page { user-select: none; }
-.pet-page .wp-bubble { box-shadow: 0 3px 14px #1d385526; }
+/* 气泡的描边、高光与投影由 src/client/styles.js 的 .wp-bubble 样式统一负责，这里不再覆盖 */
 .settings-page { background: #f8fafc; }
 button, input, select { font: inherit; color: inherit; }
 button, select, input[type=checkbox], input[type=range], summary { cursor: pointer; }

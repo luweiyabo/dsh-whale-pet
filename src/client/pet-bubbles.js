@@ -3,6 +3,13 @@
  *
  * 纯展示组件：数据、翻译函数与金额动画组件都由父级注入，不读宿主服务。
  */
+// 云朵气泡外轮廓（240×96 viewBox；preserveAspectRatio="none" 让它随文字多少伸缩）。
+// 比旧轮廓更圆润对称：顶部四连鼓包 + 底部三连鼓包，配 2px 天蓝描边与渐变填充（见 styles.js）。
+const CLOUD_PATH =
+    'M34 83C18 81 8 69 11 55C13 43 22 35 35 33C35 19 47 9 61 11C69 1 89 0 99 10C111 0 133 2 141 14C153 7 169 12 175 26C191 18 209 28 211 44C227 46 235 58 231 70C227 82 213 88 197 84C181 92 159 90 145 84C127 92 105 92 89 84C71 90 49 88 34 83Z';
+// 左上方一道柔和高光，给云朵一点果冻/奶油质感。
+const CLOUD_GLOSS = 'M45 27C55 18 73 13 90 15';
+
 export function createPetBubbles({ h }) {
     function NotificationBubble({ bubble, tPet, openNotifySession, setBubbleHovered, setBubbleFocused }) {
         if (!bubble) return null;
@@ -43,13 +50,44 @@ export function createPetBubbles({ h }) {
                         preserveAspectRatio: 'none',
                         'aria-hidden': true,
                     },
-                    h('path', {
-                        d: 'M30 78C14 78 5 67 8 53C10 41 19 33 31 30C32 16 43 7 57 8C66 1 80 2 90 10C102 1 118 3 127 14C141 7 158 10 166 24C180 14 201 20 207 39C225 40 236 52 233 67C231 81 215 88 198 84C180 91 160 87 146 83C126 92 105 89 91 83C71 90 48 86 30 78Z',
-                        fill: 'var(--dsw-alias-bg-layer-3)',
-                        stroke: 'var(--dsw-alias-border-l2)',
-                        strokeWidth: 1.5,
-                        vectorEffect: 'non-scaling-stroke',
-                    })
+                    [
+                        h(
+                            'defs',
+                            { key: 'defs' },
+                            h('linearGradient', { id: 'wpBubbleFill', x1: 0, y1: 0, x2: 0, y2: 1 }, [
+                                h('stop', {
+                                    key: 'top',
+                                    offset: 0,
+                                    style: { stopColor: 'var(--wp-bubble-top)' },
+                                }),
+                                h('stop', {
+                                    key: 'bottom',
+                                    offset: 1,
+                                    style: { stopColor: 'var(--wp-bubble-bottom)' },
+                                }),
+                            ])
+                        ),
+                        h('path', {
+                            key: 'cloud',
+                            className: 'wp-bubbleCloudBody',
+                            d: CLOUD_PATH,
+                            fill: 'url(#wpBubbleFill)',
+                            stroke: 'var(--wp-bubble-rim)',
+                            strokeWidth: 2.4,
+                            strokeLinejoin: 'round',
+                            vectorEffect: 'non-scaling-stroke',
+                        }),
+                        h('path', {
+                            key: 'gloss',
+                            className: 'wp-bubbleCloudGloss',
+                            d: CLOUD_GLOSS,
+                            fill: 'none',
+                            stroke: 'var(--wp-bubble-gloss)',
+                            strokeWidth: 3.6,
+                            strokeLinecap: 'round',
+                            vectorEffect: 'non-scaling-stroke',
+                        }),
+                    ]
                 ),
                 h('span', { className: 'wp-bubbleText' }, bubble.text),
             ],
@@ -168,7 +206,11 @@ export function createPetBubbles({ h }) {
                                 mb.updatedAt ? formatClock(mb.updatedAt) : ''
                             ),
                         ]),
-                        rows || h('p', { className: 'wp-balanceDetail' }, balanceBubble.text),
+                        // 套餐额度条目已经逐条列出百分比与重置时间，不再重复同一句摘要文案
+                        rows ||
+                            (quotaRows
+                                ? null
+                                : h('p', { className: 'wp-balanceDetail' }, balanceBubble.text)),
                         quotaRows && h('div', { className: 'wp-balanceQuota' }, quotaRows),
                         mb.quota &&
                             mb.quota.status === 'expired' &&
