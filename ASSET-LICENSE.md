@@ -11,6 +11,7 @@
 | 原创源代码（`lib/`、`src/`、`scripts/`、`test/` 等） | [MIT License](https://github.com/luweiyabo/dsh-whale-pet/blob/main/LICENSE) |
 | `assets/thumb/` 中取自上游的动画（大部分） | 上游资源条款：**允许在开源项目中使用，禁止商业使用**，需保留来源署名 |
 | 由这些动画派生的静态帧（`assets/thumb/static/**`、`assets/thumb/poster/idle.png`） | 适用与源动画相同的上游资源条款 |
+| 气泡字体 `assets/thumb/fonts/ZCOOLKuaiLe-Regular.woff2`（站酷快乐体） | SIL Open Font License 1.1（可商用，须随附 `assets/thumb/fonts/OFL.txt`） |
 | 本项目自制素材（图标、截图、README 中的预览 GIF 等） | 随代码按 MIT 分发；其中含上游动画帧的预览图仍受上游条款约束 |
 | npm 包整体 | 混合授权：`SEE LICENSE IN LICENSE`，**不能视为纯 MIT** |
 
@@ -28,6 +29,7 @@ This file is a quick-reference summary and does not replace the full notices in
 [`THIRD_PARTY_ASSETS_EN.md`](https://github.com/luweiyabo/dsh-whale-pet/blob/main/THIRD_PARTY_ASSETS_EN.md).
 
 - Original source code: [MIT License](https://github.com/luweiyabo/dsh-whale-pet/blob/main/LICENSE).
+- Bubble font `assets/thumb/fonts/ZCOOLKuaiLe-Regular.woff2` (ZCOOL KuaiLe) is licensed under the SIL Open Font License 1.1; ship `assets/thumb/fonts/OFL.txt` with it.
 - Most animations under `assets/thumb/` come from [PC2005-cloud/dsh-pet](https://github.com/PC2005-cloud/dsh-pet). The upstream project allows their use in open-source projects but **prohibits commercial use**; keep the upstream attribution when copying or redistributing.
 - Static frames derived from those animations (`assets/thumb/static/**`, `assets/thumb/poster/idle.png`) carry the same upstream terms.
 - The npm package is mixed-license (`SEE LICENSE IN LICENSE`), not plain MIT.

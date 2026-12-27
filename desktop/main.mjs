@@ -192,7 +192,7 @@ function resolveInside(base, relative) {
   if (target !== base && !target.startsWith(path.resolve(base) + path.sep)) throw new Error('Invalid path');
   return target;
 }
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webm': 'video/webm', '.mp4': 'video/mp4', '.png': 'image/png' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webm': 'video/webm', '.mp4': 'video/mp4', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 async function serveFile(request, file) {
   const info = await stat(file);
   if (!info.isFile()) return new Response(null, { status: 404 });

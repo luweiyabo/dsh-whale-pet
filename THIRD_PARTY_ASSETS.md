@@ -29,5 +29,18 @@
 如需商业使用，请在使用前联系上游权利人取得明确授权。若不接受上述媒体资源条款，
 请勿复制、分发或使用 `assets/thumb/` 中的动画文件。
 
-本包为混合授权：原创源代码以 MIT License 授权，而 `assets/thumb/` 中的大部分动画
-来自上游项目，受单独的禁商用资源条款约束。该条款仅适用于实际取自上游项目的动画。
+## 气泡字体
+
+- 字体名称：ZCOOL KuaiLe（站酷快乐体）
+- 来源：[google/fonts · ofl/zcoolkuaile](https://github.com/google/fonts/tree/main/ofl/zcoolkuaile)（上游项目：[ZCOOL KuaiLe](https://github.com/googlefonts/zcool-kuaile)）
+- 本项目资源路径：`assets/thumb/fonts/ZCOOLKuaiLe-Regular.woff2`（由 `ZCOOLKuaiLe-Regular.ttf` 转为 WOFF2，未改动字形）
+- 许可：SIL Open Font License 1.1（OFL-1.1），许可全文随字体放在 `assets/thumb/fonts/OFL.txt`
+- 版权：Copyright 2018 The ZCOOL KuaiLe Project Authors
+
+OFL-1.1 允许自由使用、修改与再分发（包括商业用途），但不得单独出售字体本身，
+且分发时必须随附版权声明与许可全文。该字体仅用于桌宠气泡文字，其授权独立于
+上述动画资源条款，也不影响本项目原创源代码的 MIT 授权。
+
+本包为混合授权：原创源代码以 MIT License 授权，气泡字体以 SIL OFL 1.1 授权，
+而 `assets/thumb/` 中的大部分动画来自上游项目，受单独的禁商用资源条款约束。
+各项条款仅适用于对应的资源。
