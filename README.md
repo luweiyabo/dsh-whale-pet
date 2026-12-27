@@ -2,7 +2,7 @@
 
 - 基线（Before）：`b1936a8`（`agent/cute-bubble-text-3ff7b96fc873` 分支起点，也是当时 `main`）
 - 修改（After）：`9bc7817`（`agent/cute-bubble-text-3ff7b96fc873`）
-- 关联 PR：见 `agent/cute-bubble-text-3ff7b96fc873` 上的 PR
+- 关联 PR：[#19](https://github.com/luweiyabo/dsh-whale-pet/pull/19)（`agent/cute-bubble-text-3ff7b96fc873`）
 
 ## 改了什么
 
