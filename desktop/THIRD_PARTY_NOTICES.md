@@ -7,7 +7,6 @@ WhalePet Desktop builds upon the upstream project and bundles open-source runtim
 - **dsh-whale-pet** (`luweiyabo/dsh-whale-pet`)
   - Source code license: MIT (see `LICENSE` in this directory / root `LICENSE`)
   - Animation and visual asset terms: see `ASSET-LICENSE.md` and `THIRD_PARTY_ASSETS.md`
-  - Bubble font **ZCOOL KuaiLe**: SIL Open Font License 1.1 (license text bundled at `resources/assets/thumb/fonts/OFL.txt`)
 
 ## Bundled Runtime Components
 

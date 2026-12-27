@@ -113,31 +113,39 @@ export const PLUGIN_CSS = [
     // 气泡字体：站酷快乐体（SIL OFL 1.1，assets/thumb/fonts/ 随包分发，离线可用）。
     // 覆盖常用简体中文与基本拉丁字母；缺字（日文假名、西里尔字母、带重音拉丁字母）按下方字体栈回退到系统字体。
     '@font-face{font-family:"ZCOOL KuaiLe";font-style:normal;font-weight:400;font-display:swap;src:url("/whale-pet/fonts/ZCOOLKuaiLe-Regular.woff2") format("woff2")}',
-    // 气泡配色：取自桌宠本身（蓝发、白色蕾丝、天空蓝高光）；亮色为默认值，
-    // 宿主开启深色主题（body[data-ds-dark-theme]）时切换到对应的夜空蓝版本。
-    '.wp-bubble{--wp-bubble-top:#e6f2ff;--wp-bubble-bottom:#c4e1ff;--wp-bubble-rim:#6da9ec;--wp-bubble-dot:#93c2f5;--wp-bubble-ink:#22355e;--wp-bubble-ink-soft:#465a82;--wp-bubble-soft:rgba(109,169,236,.2);--wp-bubble-line:#b1d2f7;--wp-bubble-shadow:rgba(45,92,170,.28);--wp-bubble-gloss:#ffffff;--wp-bubble-spark:#ffd166;--wp-bubble-spark-shadow:rgba(196,132,20,.35);--wp-bubble-bar-a:#7bb8ff;--wp-bubble-bar-b:#ffa8c5}',
-    'body[data-ds-dark-theme] .wp-bubble{--wp-bubble-top:#3d5080;--wp-bubble-bottom:#232e4e;--wp-bubble-rim:#7fa3e6;--wp-bubble-dot:#6a8cc9;--wp-bubble-ink:#f3f7ff;--wp-bubble-ink-soft:#c3d2ed;--wp-bubble-soft:rgba(127,163,230,.22);--wp-bubble-line:#4a6396;--wp-bubble-shadow:rgba(0,0,0,.5);--wp-bubble-gloss:rgba(255,255,255,.38);--wp-bubble-spark:#ffd97a;--wp-bubble-spark-shadow:rgba(0,0,0,.4);--wp-bubble-bar-a:#7bb8ff;--wp-bubble-bar-b:#ff9fbe}',
+    // 气泡配色：取自桌宠本身（蓝发、白色蕾丝、天空蓝高光），整体调浅为奶油天空蓝；
+    // 亮色为默认值，宿主开启深色主题（body[data-ds-dark-theme]）时切换到对应的夜空蓝版本。
+    '.wp-bubble{--wp-bubble-top:#fbfdff;--wp-bubble-bottom:#dcecff;--wp-bubble-rim:#9cc5f4;--wp-bubble-puff-top:#ddeeff;--wp-bubble-puff-bottom:#bfdfff;--wp-bubble-ink:#22355e;--wp-bubble-ink-soft:#465a82;--wp-bubble-soft:rgba(126,174,235,.18);--wp-bubble-line:#c3dbfb;--wp-bubble-shadow:rgba(45,92,170,.2);--wp-bubble-gloss:#ffffff;--wp-bubble-spark:#ffd166;--wp-bubble-spark-shadow:rgba(196,132,20,.35);--wp-bubble-bar-a:#8cc0ff;--wp-bubble-bar-b:#ffaec9}',
+    'body[data-ds-dark-theme] .wp-bubble{--wp-bubble-top:#455a8d;--wp-bubble-bottom:#2a385d;--wp-bubble-rim:#8fb0ee;--wp-bubble-puff-top:#4a6096;--wp-bubble-puff-bottom:#33466f;--wp-bubble-ink:#f3f7ff;--wp-bubble-ink-soft:#c7d5ef;--wp-bubble-soft:rgba(143,178,240,.22);--wp-bubble-line:#536ea4;--wp-bubble-shadow:rgba(0,0,0,.5);--wp-bubble-gloss:rgba(255,255,255,.4);--wp-bubble-spark:#ffd97a;--wp-bubble-spark-shadow:rgba(0,0,0,.4);--wp-bubble-bar-a:#86beff;--wp-bubble-bar-b:#ffa8c6}',
     // 云朵气泡：圆润的奶油云朵轮廓（SVG 见 pet-bubbles.js）+ 天蓝描边 + 顶部高光 + 小星星。
-    // 出场带一点回弹地冒出：以尾巴为原点小尺寸淡入 → 回弹定格 → 结尾轻飘淡出。
-    '.wp-bubble{position:absolute;left:50%;bottom:86%;transform:translateX(-50%);transform-origin:57% 100%;z-index:41;box-sizing:border-box;min-width:100px;max-width:304px;min-height:48px;color:var(--wp-bubble-ink);padding:14px 27px;font-family:"ZCOOL KuaiLe","Hiragino Maru Gothic ProN","Yuanti SC","YouYuan","Yu Gothic UI","PingFang SC","Microsoft YaHei UI",var(--dsw-font-family,sans-serif);font-size:15px;font-weight:400;line-height:1.4;letter-spacing:.02em;text-align:center;pointer-events:none;isolation:isolate;animation:wpBubble 3.6s cubic-bezier(.34,1.56,.64,1) forwards}',
-    '.wp-bubbleCloud{position:absolute;left:-22px;top:-16px;width:calc(100% + 44px);height:calc(100% + 28px);z-index:-1;overflow:visible;filter:drop-shadow(0 6px 9px var(--wp-bubble-shadow))}',
-    '.wp-bubbleText{position:relative;z-index:1;word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}',
-    // 右上角小星星：四角星用 clip-path 画，不占布局、不拦点击
-    '.wp-bubble::before{content:"";position:absolute;z-index:2;top:-6px;right:2px;width:15px;height:15px;background:var(--wp-bubble-spark);clip-path:polygon(50% 0,59% 39%,100% 50%,59% 61%,50% 100%,41% 61%,0 50%,41% 39%);filter:drop-shadow(0 1px 1px var(--wp-bubble-spark-shadow));pointer-events:none}',
-    // 小泡泡尾巴：大泡泡带高光与描边，左下再跟一颗小泡泡，指向桌宠头顶
-    '.wp-bubble::after{content:"";position:absolute;left:57%;bottom:-11px;width:13px;height:13px;margin-left:-6px;background:radial-gradient(circle at 34% 28%,#fff 0 20%,var(--wp-bubble-bottom) 62%,var(--wp-bubble-dot) 100%);border:2px solid var(--wp-bubble-rim);border-radius:50%;box-shadow:-10px 9px 0 -2.5px var(--wp-bubble-dot);pointer-events:none}',
+    // 入场是渐进冒出：先弹出一号小云朵，再弹出二号小云朵，然后大云朵带着文字回弹定格，
+    // 最后亮起小星星；结尾整体轻飘淡出。容器本身只负责定位与结尾淡出。
+    '.wp-bubble{position:absolute;left:50%;bottom:86%;transform:translateX(-50%);transform-origin:57% 100%;z-index:41;box-sizing:border-box;min-width:100px;max-width:304px;min-height:48px;color:var(--wp-bubble-ink);padding:14px 27px;font-family:"ZCOOL KuaiLe","Hiragino Maru Gothic ProN","Yuanti SC","YouYuan","Yu Gothic UI","PingFang SC","Microsoft YaHei UI",var(--dsw-font-family,sans-serif);font-size:15px;font-weight:400;line-height:1.4;letter-spacing:.02em;text-align:center;pointer-events:none;isolation:isolate;animation:wpBubbleFade 3.6s linear forwards}',
+    '.wp-bubbleCloud{position:absolute;left:-22px;top:-16px;width:calc(100% + 44px);height:calc(100% + 28px);z-index:-1;overflow:visible;filter:drop-shadow(0 6px 9px var(--wp-bubble-shadow));transform-origin:57% 100%;animation:wpCloudIn .6s cubic-bezier(.34,1.56,.64,1) .58s both}',
+    '.wp-bubbleText{position:relative;z-index:1;display:inline-block;word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance;animation:wpTextIn .46s ease .74s both}',
+    // 小云朵尾巴：两朵无描边的小云朵（填充与大云朵同款渐变）藏在大云朵后面，依次弹出
+    '.wp-bubblePuffs{position:absolute;left:57%;bottom:-25px;width:46px;height:34px;margin-left:-30px;z-index:-1;overflow:visible;filter:drop-shadow(0 3px 4px var(--wp-bubble-shadow));pointer-events:none}',
+    '.wp-bubblePuff{transform-box:fill-box;transform-origin:50% 50%}',
+    '.wp-bubblePuff1{animation:wpPuffIn .34s cubic-bezier(.34,1.56,.64,1) .04s both}',
+    '.wp-bubblePuff2{animation:wpPuffIn .36s cubic-bezier(.34,1.56,.64,1) .3s both}',
+    // 右上角小星星：四角星用 clip-path 画，不占布局、不拦点击；在大云朵出现后亮起
+    '.wp-bubble::before{content:"";position:absolute;z-index:2;top:-6px;right:2px;width:15px;height:15px;background:var(--wp-bubble-spark);clip-path:polygon(50% 0,59% 39%,100% 50%,59% 61%,50% 100%,41% 61%,0 50%,41% 39%);filter:drop-shadow(0 1px 1px var(--wp-bubble-spark-shadow));pointer-events:none;transform-origin:50% 50%;animation:wpStarIn .42s cubic-bezier(.34,1.56,.64,1) 1.02s both}',
     '.wp-root[data-corner=top-right] .wp-bubble,.wp-root[data-corner=top-left] .wp-bubble{top:92%;bottom:auto;transform-origin:57% 0}',
-    '.wp-root[data-corner=top-right] .wp-bubble::after,.wp-root[data-corner=top-left] .wp-bubble::after{top:-11px;bottom:auto;box-shadow:-10px -9px 0 -2.5px var(--wp-bubble-dot)}',
-    // 常驻气泡（额度）：不播放淡出动画，始终保持可见
+    '.wp-root[data-corner=top-right] .wp-bubbleCloud,.wp-root[data-corner=top-left] .wp-bubbleCloud{transform-origin:57% 0}',
+    '.wp-root[data-corner=top-right] .wp-bubblePuffs,.wp-root[data-corner=top-left] .wp-bubblePuffs{top:-25px;bottom:auto;transform:scaleY(-1)}',
+    // 常驻气泡（额度）：不播放淡出与入场动画，云朵尾巴与文字始终可见
     '.wp-bubble-sticky{animation:none}',
+    '.wp-bubble-sticky::before,.wp-bubble-sticky .wp-bubbleCloud,.wp-bubble-sticky .wp-bubbleText,.wp-bubble-sticky .wp-bubblePuff{animation:none}',
     // 可点击气泡（完成/待确认提示，点一下回到对应会话）：唯一可交互的气泡
     '.wp-bubble-action{pointer-events:auto;cursor:pointer}',
     // 通知气泡：停留 8 秒，悬停暂停（方便点中）
     '.wp-bubble-notify{animation-duration:8s}',
     '.wp-bubble-notify:hover{animation-play-state:paused}',
     '.wp-bubble-action:hover{filter:brightness(1.03) saturate(1.06)}',
-    // 余额气泡：与云朵同色系的奶油胶囊卡片，悬停展开详情；同样带小泡泡尾巴指向桌宠
+    // 余额气泡：与云朵同色系的奶油胶囊卡片，悬停展开详情；同样带小云朵尾巴指向桌宠
     '.wp-bubble-balance{pointer-events:auto;cursor:default;max-width:330px;min-width:176px;min-height:44px;padding:11px 22px;font-size:13.5px;background:linear-gradient(180deg,var(--wp-bubble-top),var(--wp-bubble-bottom));border:2px solid var(--wp-bubble-rim);border-radius:22px;box-shadow:0 8px 18px var(--wp-bubble-shadow),inset 0 2px 0 var(--wp-bubble-gloss)}',
+    '.wp-bubble-balance .wp-bubblePuffs{bottom:-28px}',
+    '.wp-root[data-corner=top-right] .wp-bubble-balance .wp-bubblePuffs,.wp-root[data-corner=top-left] .wp-bubble-balance .wp-bubblePuffs{top:-28px;bottom:auto}',
     '.wp-bubble-balance::before{top:-9px;right:14px;width:14px;height:14px}',
     '.wp-bubble-balance:hover{filter:brightness(1.02)}',
     '.wp-bubble-balance.is-open{min-width:268px;max-width:344px;padding:13px 16px 14px}',
@@ -174,8 +182,12 @@ export const PLUGIN_CSS = [
     '.wp-sf-uploadError{color:var(--dsw-alias-label-error)}',
     '.wp-sf-customList{display:flex;flex-direction:column;gap:4px;margin-top:8px}',
     '.wp-sf-customItem{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px;border:1px solid var(--dsw-alias-border-l2);border-radius:7px;color:var(--dsw-alias-label-primary);font-size:12px}',
-    '@keyframes wpBubble{0%{opacity:0;transform:translateX(-50%) translateY(8px) scale(.45)}12%{opacity:1;transform:translateX(-50%) translateY(-2px) scale(1.07)}18%{transform:translateX(-50%) translateY(0) scale(.96)}24%{transform:translateX(-50%) translateY(0) scale(1.01)}29%{transform:translateX(-50%) translateY(0) scale(1)}88%{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}100%{opacity:0;transform:translateX(-50%) translateY(-5px) scale(.95)}}',
-    '@media (prefers-reduced-motion: reduce){.wp-bubble{animation:none}}',
+    '@keyframes wpBubbleFade{0%,88%{opacity:1}100%{opacity:0}}',
+    '@keyframes wpPuffIn{0%{opacity:0;transform:scale(.15)}60%{opacity:1;transform:scale(1.14)}100%{opacity:1;transform:scale(1)}}',
+    '@keyframes wpCloudIn{0%{opacity:0;transform:scale(.32)}62%{opacity:1;transform:scale(1.06)}100%{opacity:1;transform:scale(1)}}',
+    '@keyframes wpTextIn{0%{opacity:0;transform:translateY(4px) scale(.94)}100%{opacity:1;transform:translateY(0) scale(1)}}',
+    '@keyframes wpStarIn{0%{opacity:0;transform:scale(0) rotate(-40deg)}70%{opacity:1;transform:scale(1.2) rotate(8deg)}100%{opacity:1;transform:scale(1) rotate(0)}}',
+    '@media (prefers-reduced-motion: reduce){.wp-bubble,.wp-bubble::before,.wp-bubbleCloud,.wp-bubbleText,.wp-bubblePuff{animation:none}}',
     '.wp-sf-pickerList{max-height:220px;overflow:auto;display:flex;flex-direction:column;gap:1px}',
     '.wp-sf-pickerEntry{display:flex;flex-direction:column}',
     '.wp-sf-pickerRow{display:flex;align-items:center;gap:2px}',
