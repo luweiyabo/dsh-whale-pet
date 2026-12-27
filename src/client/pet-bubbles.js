@@ -9,8 +9,44 @@ const CLOUD_PATH =
     'M34 83C18 81 8 69 11 55C13 43 22 35 35 33C35 19 47 9 61 11C69 1 89 0 99 10C111 0 133 2 141 14C153 7 169 12 175 26C191 18 209 28 211 44C227 46 235 58 231 70C227 82 213 88 197 84C181 92 159 90 145 84C127 92 105 92 89 84C71 90 49 88 34 83Z';
 // 左上方一道柔和高光，给云朵一点果冻/奶油质感。
 const CLOUD_GLOSS = 'M45 27C55 18 73 13 90 15';
+// 尾巴上的两朵小云朵（46×34 viewBox，CSS 1:1 渲染）：没有描边，填充与主云朵一致的渐变，
+// 比旧的两颗标准圆点更柔和协调；出场时先小云朵、再中云朵、最后弹出大云朵。
+const PUFF_MEDIUM =
+    'M19 21C14 21 11 18 12 14C13 10 17 9 21 10C23 5 28 3 32 5C36 3 40 5 41 9C44 9 46 12 45 15C44 19 41 21 37 20C35 22 31 22 28 21C26 22 22 22 19 21Z';
+const PUFF_SMALL =
+    'M7 32C4 32 2 29 3 26C4 23 7 22 10 23C11 20 14 19 17 20C20 20 22 23 21 26C22 29 19 32 16 31C14 33 9 33 7 32Z';
 
 export function createPetBubbles({ h }) {
+    // 气泡尾巴的小云朵（纯装饰，不拦点击/不读屏）
+    function BubblePuffs() {
+        return h('svg', { className: 'wp-bubblePuffs', viewBox: '0 0 46 34', 'aria-hidden': true }, [
+            h(
+                'defs',
+                { key: 'defs' },
+                h('linearGradient', { id: 'wpPuffFill', x1: 0, y1: 0, x2: 0, y2: 1 }, [
+                    h('stop', { key: 'top', offset: 0, style: { stopColor: 'var(--wp-bubble-puff-top)' } }),
+                    h('stop', {
+                        key: 'bottom',
+                        offset: 1,
+                        style: { stopColor: 'var(--wp-bubble-puff-bottom)' },
+                    }),
+                ])
+            ),
+            h('path', {
+                key: 'medium',
+                className: 'wp-bubblePuff wp-bubblePuff2',
+                d: PUFF_MEDIUM,
+                fill: 'url(#wpPuffFill)',
+            }),
+            h('path', {
+                key: 'small',
+                className: 'wp-bubblePuff wp-bubblePuff1',
+                d: PUFF_SMALL,
+                fill: 'url(#wpPuffFill)',
+            }),
+        ]);
+    }
+
     function NotificationBubble({ bubble, tPet, openNotifySession, setBubbleHovered, setBubbleFocused }) {
         if (!bubble) return null;
         return h('div', {
@@ -89,6 +125,7 @@ export function createPetBubbles({ h }) {
                         }),
                     ]
                 ),
+                h(BubblePuffs, { key: 'puffs' }),
                 h('span', { className: 'wp-bubbleText' }, bubble.text),
             ],
         });
@@ -191,6 +228,7 @@ export function createPetBubbles({ h }) {
                 onMouseLeave: () => setBalancePanelOpen(false),
             },
             [
+                h(BubblePuffs, { key: 'puffs' }),
                 h(
                     'span',
                     { className: 'wp-bubbleText' },
